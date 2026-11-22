@@ -1,3 +1,5 @@
+declare const process: { env: Record<string, string | undefined> };
+
 type ChatMessage = { role: "user" | "assistant"; content: string };
 type RequestLike = { method?: string; body?: unknown };
 type ResponseLike = {
