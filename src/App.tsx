@@ -153,7 +153,6 @@ function App() {
     gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
     osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
-    timerRef.current = window.setInterval(tick, 60000 / bpm * (meter === 'free' ? 1 : 4 / Number(meter.split('/')[1])));
     setMetronomeOn(true);
   };
   useEffect(() => {
