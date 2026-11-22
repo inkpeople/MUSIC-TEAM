@@ -69,7 +69,9 @@ function App() {
   const [calendarMonth,setCalendarMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
   const [selectedCalendarDate,setSelectedCalendarDate]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;});
   const [bpm, setBpm] = useState(100);
+  const [meter, setMeter] = useState('4/4');
   const [metronomeOn, setMetronomeOn] = useState(false);
+  const [currentBeat, setCurrentBeat] = useState(0);
   const [recording, setRecording] = useState(false);
   const [recordUrl, setRecordUrl] = useState('');
   const [recordError, setRecordError] = useState('');
@@ -132,7 +134,7 @@ function App() {
   };
   const stopMetronome = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
-    timerRef.current = null; setMetronomeOn(false);
+    timerRef.current = null; setMetronomeOn(false); setCurrentBeat(0); beatRef.current = 0;
     void audioRef.current?.close(); audioRef.current = null;
   };
   const startMetronome = async () => {
@@ -141,34 +143,53 @@ function App() {
     if (!AudioCtor) { notify('Аудио не поддерживается этим браузером'); return; }
     const ctx = new AudioCtor();
     audioRef.current = ctx;
-    await ctx.resume();
+    try { await ctx.resume(); } catch { notify('Не удалось запустить звук'); return; }
+    beatRef.current = 0;
+    setCurrentBeat(1);
+    const numerator = meter === 'free' ? 0 : Number(meter.split('/')[0]);
     const tick = () => {
+      const beat = beatRef.current;
+      const isAccent = meter !== 'free' && beat % numerator === 0;
       const osc = ctx.createOscillator(); const gain = ctx.createGain();
-      osc.frequency.value = beatRef.current % 4 === 0 ? 1200 : 850;
+      osc.frequency.value = isAccent ? 1320 : 880;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
-      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.06);
-      beatRef.current += 1;
+      gain.gain.exponentialRampToValueAtTime(isAccent ? 0.24 : 0.16, ctx.currentTime + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
+      beatRef.current = meter === 'free' ? 0 : (beat + 1) % numerator;
+      setCurrentBeat(meter === 'free' ? 0 : beatRef.current + 1);
     };
-    beatRef.current = 0; tick();
-    timerRef.current = window.setInterval(tick, 60000 / bpm);
+    // Первый удар сразу, последующие идут с выбранной длительностью доли.
+    const isAccent = true;
+    const osc = ctx.createOscillator(); const gain = ctx.createGain();
+    osc.frequency.value = 1320;
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.006);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
+    osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
+    void isAccent;
+    timerRef.current = window.setInterval(tick, 60000 / bpm * (meter === 'free' ? 1 : 4 / Number(meter.split('/')[1])));
     setMetronomeOn(true);
   };
   useEffect(() => {
-    if (!metronomeOn) return;
+    if (!metronomeOn || !audioRef.current) return;
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    const ctx = audioRef.current;
+    const numerator = meter === 'free' ? 0 : Number(meter.split('/')[0]);
     timerRef.current = window.setInterval(() => {
-      const ctx = audioRef.current; if (!ctx) return;
+      const beat = beatRef.current;
+      const isAccent = meter !== 'free' && beat === 0;
       const osc = ctx.createOscillator(); const gain = ctx.createGain();
-      osc.frequency.value = beatRef.current % 4 === 0 ? 1200 : 850;
+      osc.frequency.value = isAccent ? 1320 : 880;
       gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
-      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.06); beatRef.current++;
-    }, 60000 / bpm);
+      gain.gain.exponentialRampToValueAtTime(isAccent ? 0.24 : 0.16, ctx.currentTime + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
+      beatRef.current = meter === 'free' ? 0 : (beat + 1) % numerator;
+      setCurrentBeat(meter === 'free' ? 0 : beatRef.current + 1);
+    }, 60000 / bpm * (meter === 'free' ? 1 : 4 / Number(meter.split('/')[1])));
     return () => { if (timerRef.current !== null) window.clearInterval(timerRef.current); };
-  }, [bpm, metronomeOn]);
+  }, [bpm, meter, metronomeOn]);
 
   const startRecording = async () => {
     setRecordError('');
@@ -241,7 +262,14 @@ function App() {
       {tab === 'Сет-лист' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРОГРАММА ВЫСТУПЛЕНИЯ</label><h2>Сет-лист</h2></div><span className="mt-local">{setlist.length} треков</span></div><div className="mt-panel"><p className="mt-hint">Добавляй композиции из библиотеки и расставляй их в порядке выступления.</p>{setlist.map((sid,index)=>{const song=songs.find(x=>x.id===sid);return song?<div className="mt-list-row" key={sid}><b>{index+1}. {song.title}</b><span>{song.bpm? song.bpm+' BPM':''} <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index>0)[a[index-1],a[index]]=[a[index],a[index-1]];return a;})}>↑</button> <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index<a.length-1)[a[index+1],a[index]]=[a[index],a[index+1]];return a;})}>↓</button> <button className="mt-link" onClick={()=>setSetlist(prev=>prev.filter(x=>x!==sid))}>Убрать</button></span></div>:null;})}{!setlist.length&&<p className="mt-empty">Сет-лист пока пуст. Добавь песни из библиотеки.</p>}</div></section>}
       {tab === 'Аудиобанк' && <section className="mt-view"><div className="mt-section-title"><div><label>ДЕМО И ЗАПИСИ</label><h2>Аудиобанк</h2></div><span className="mt-local">На этом устройстве</span></div><div className="mt-panel mt-form"><label>ДОБАВИТЬ АУДИОФАЙЛ</label><input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;setAudioItems(prev=>[{id:id(),name:file.name,kind:file.type||'audio',createdAt:new Date().toISOString(),size:file.size},...prev]);notify('Файл добавлен в список аудиобанка');e.currentTarget.value='';}}/><p className="mt-hint">Сейчас сохраняется список файлов. Для хранения самих аудиозаписей и доступа всех участников нужно облачное хранилище.</p></div><div className="mt-items">{audioItems.map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)} · {(item.size/1024/1024).toFixed(1)} МБ</label><h3>{item.name}</h3><p>{item.kind}</p></div><button onClick={()=>setAudioItems(prev=>prev.filter(x=>x.id!==item.id))}>Убрать</button></article>)}</div>{!audioItems.length&&<p className="mt-empty">Аудиобанк пока пуст.</p>}</section>}
 \n      {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
-        <div className="mt-panel mt-metronome"><label>МЕТРОНОМ</label><div className="mt-bpm"><button onClick={()=>setBpm(v=>Math.max(30,v-1))}>−</button><strong>{bpm}<small>BPM</small></strong><button onClick={()=>setBpm(v=>Math.min(240,v+1))}>＋</button></div><input type="range" min="30" max="240" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/><button className="mt-red-button" onClick={()=>metronomeOn?stopMetronome():void startMetronome()}>{metronomeOn?'Остановить':'Запустить метроном'}</button></div>
+        <div className="mt-panel mt-metronome"><label>МЕТРОНОМ</label>
+          <div className="mt-meter-picker"><span>РАЗМЕР ТАКТА</span><div className="mt-meter-options">{['free','2/4','3/4','4/4','5/4','6/8','7/8','9/8','12/8'].map(value=><button key={value} className={meter===value?'active':''} onClick={()=>{setMeter(value);setCurrentBeat(0);beatRef.current=0;}}>{value==='free'?'Без тактов':value}</button>)}</div></div>
+          <div className="mt-beat-lights">{Array.from({length:meter==='free'?4:Number(meter.split('/')[0])},(_,i)=><i key={i} className={(metronomeOn&&currentBeat===i+1?'on ':'')+(i===0?'accent':'')}/>)}</div>
+          <div className="mt-bpm"><button onClick={()=>setBpm(v=>Math.max(30,v-1))}>−</button><strong>{bpm}<small>BPM</small></strong><button onClick={()=>setBpm(v=>Math.min(240,v+1))}>＋</button></div>
+          <input type="range" min="30" max="240" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/>
+          <p className="mt-hint">{meter==='free'?'Ровный пульс без акцентов и границ такта.':`Размер ${meter}: сильный акцент на первой доле. Длительность доли зависит от знаменателя.`}</p>
+          <button className="mt-red-button" onClick={()=>metronomeOn?stopMetronome():void startMetronome()}>{metronomeOn?'Остановить':'Запустить метроном'}</button>
+        </div>
         <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции прямо в браузере. Запись останется доступна на этом устройстве, пока страница открыта.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a></div>}</div>
       </section>}
 
