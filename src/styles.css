@@ -229,3 +229,13 @@ body{
 .mt-profile-shortcut small{color:#c4c3d2!important}
 .mt-group-input{color:#f7f7fc!important}
 .mt-group-input::placeholder{color:#b9b8c8!important}
+
+
+/* Song library and rehearsal workspace */
+.mt-song-progress{display:flex;align-items:center;gap:10px;margin-top:12px;color:#d9d7e6;font-size:10px}
+.mt-song-progress input{flex:1;min-width:110px;accent-color:#2dd4bf}
+.mt-song-card>div:last-child{display:flex;flex-direction:column;gap:8px;align-self:center}
+.mt-song-card>div:last-child button{background:#343047;border:1px solid #625783;border-radius:8px;padding:8px 10px;color:#f7f7fc}
+.mt-song-card>div:last-child button:first-child{color:#2dd4bf}
+.mt-song-card p{margin-top:7px}
+.mt-goal small{color:#2dd4bf}
