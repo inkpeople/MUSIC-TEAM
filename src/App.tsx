@@ -1,97 +1,176 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-type Tab = 'Главная' | 'Музыка' | 'Календарь' | 'Чат' | 'ИИ Музыкант';
-const tabs: { label: Tab; icon: string }[] = [
-  { label: 'Главная', icon: '⌂' },
-  { label: 'Музыка', icon: '♫' },
-  { label: 'Календарь', icon: '▦' },
-  { label: 'Чат', icon: '◌' },
-  { label: 'ИИ Музыкант', icon: '✳' },
-];
+type Tab = 'Обзор' | 'Дневник' | 'Идеи' | 'Цели' | 'Репетиции' | 'Инструменты';
+type Note = { id: string; title: string; body: string; createdAt: string };
+type Goal = { id: string; title: string; done: boolean };
+type Rehearsal = { id: string; title: string; date: string; place: string };
+
+const tabs: Tab[] = ['Обзор', 'Дневник', 'Идеи', 'Цели', 'Репетиции', 'Инструменты'];
+const read = <T,>(key: string, fallback: T): T => {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
+  catch { return fallback; }
+};
+const id = () => globalThis.crypto?.randomUUID?.() ?? String(Date.now() + Math.random());
+const dateLabel = (value: string) => {
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
+};
 
 function App() {
-  const [tab, setTab] = useState<Tab>('Главная');
-  const [group, setGroup] = useState('Северный Ветер');
-  const [showAll, setShowAll] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [tab, setTab] = useState<Tab>('Обзор');
+  const [group, setGroup] = useState('Моя группа');
+  const [notes, setNotes] = useState<Note[]>(() => read('mt-notes', []));
+  const [ideas, setIdeas] = useState<Note[]>(() => read('mt-ideas', []));
+  const [goals, setGoals] = useState<Goal[]>(() => read('mt-goals', []));
+  const [rehearsals, setRehearsals] = useState<Rehearsal[]>(() => read('mt-rehearsals', []));
+  const [noteTitle, setNoteTitle] = useState('');
+  const [noteBody, setNoteBody] = useState('');
+  const [goalTitle, setGoalTitle] = useState('');
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDate, setEventDate] = useState('');
+  const [eventPlace, setEventPlace] = useState('');
+  const [bpm, setBpm] = useState(100);
+  const [metronomeOn, setMetronomeOn] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordUrl, setRecordUrl] = useState('');
+  const [recordError, setRecordError] = useState('');
+  const [toast, setToast] = useState('');
+  const mediaRecorder = useRef<MediaRecorder | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const beatRef = useRef(0);
 
-  const greeting = useMemo(() => {
-    const hour = new Date().getHours();
-    return hour < 12 ? 'Доброе утро' : hour < 18 ? 'Добрый день' : 'Добрый вечер';
-  }, []);
+  useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
+  useEffect(() => { localStorage.setItem('mt-ideas', JSON.stringify(ideas)); }, [ideas]);
+  useEffect(() => { localStorage.setItem('mt-goals', JSON.stringify(goals)); }, [goals]);
+  useEffect(() => { localStorage.setItem('mt-rehearsals', JSON.stringify(rehearsals)); }, [rehearsals]);
+  useEffect(() => () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    void audioRef.current?.close();
+    if (recordUrl) URL.revokeObjectURL(recordUrl);
+  }, [recordUrl]);
 
-  const action = (message: string) => {
-    setNotice(message);
-    window.setTimeout(() => setNotice(''), 3200);
+  const notify = (message: string) => { setToast(message); window.setTimeout(() => setToast(''), 2600); };
+  const saveNote = (kind: 'note' | 'idea') => {
+    if (!noteTitle.trim()) { notify('Добавь название'); return; }
+    const item = { id: id(), title: noteTitle.trim(), body: noteBody.trim(), createdAt: new Date().toISOString() };
+    if (kind === 'note') setNotes(prev => [item, ...prev]); else setIdeas(prev => [item, ...prev]);
+    setNoteTitle(''); setNoteBody('');
   };
+  const addGoal = () => {
+    if (!goalTitle.trim()) return;
+    setGoals(prev => [...prev, { id: id(), title: goalTitle.trim(), done: false }]);
+    setGoalTitle('');
+  };
+  const addRehearsal = () => {
+    if (!eventTitle.trim() || !eventDate) { notify('Укажи название и дату репетиции'); return; }
+    setRehearsals(prev => [...prev, { id: id(), title: eventTitle.trim(), date: eventDate, place: eventPlace.trim() }].sort((a,b) => a.date.localeCompare(b.date)));
+    setEventTitle(''); setEventDate(''); setEventPlace('');
+  };
+  const stopMetronome = () => {
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    timerRef.current = null; setMetronomeOn(false);
+    void audioRef.current?.close(); audioRef.current = null;
+  };
+  const startMetronome = async () => {
+    stopMetronome();
+    const AudioCtor = window.AudioContext;
+    if (!AudioCtor) { notify('Аудио не поддерживается этим браузером'); return; }
+    const ctx = new AudioCtor();
+    audioRef.current = ctx;
+    await ctx.resume();
+    const tick = () => {
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.frequency.value = beatRef.current % 4 === 0 ? 1200 : 850;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.22, ctx.currentTime + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.06);
+      beatRef.current += 1;
+    };
+    beatRef.current = 0; tick();
+    timerRef.current = window.setInterval(tick, 60000 / bpm);
+    setMetronomeOn(true);
+  };
+  useEffect(() => {
+    if (!metronomeOn) return;
+    if (timerRef.current !== null) window.clearInterval(timerRef.current);
+    timerRef.current = window.setInterval(() => {
+      const ctx = audioRef.current; if (!ctx) return;
+      const osc = ctx.createOscillator(); const gain = ctx.createGain();
+      osc.frequency.value = beatRef.current % 4 === 0 ? 1200 : 850;
+      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.055);
+      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.06); beatRef.current++;
+    }, 60000 / bpm);
+    return () => { if (timerRef.current !== null) window.clearInterval(timerRef.current); };
+  }, [bpm, metronomeOn]);
 
-  return (
-    <div className="app-shell">
-      <header className="topbar">
-        <div className="brand-lockup">
-          <div className="brand-mark">M<span>·</span></div>
-          <div><div className="brand-name">MUSIC TEAM</div><div className="brand-caption">ТВОЯ МУЗЫКА. ТВОЯ КОМАНДА.</div></div>
+  const startRecording = async () => {
+    setRecordError('');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) throw new Error('Запись аудио не поддерживается в этом WebView. Открой приложение в Chrome или разреши доступ к микрофону.');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      streamRef.current = stream;
+      const recorder = new MediaRecorder(stream);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        const blob = new Blob(chunks, { type: recorder.mimeType || 'audio/webm' });
+        if (recordUrl) URL.revokeObjectURL(recordUrl);
+        setRecordUrl(URL.createObjectURL(blob));
+        stream.getTracks().forEach(track => track.stop());
+      };
+      mediaRecorder.current = recorder; recorder.start(); setRecording(true);
+    } catch (error) { setRecordError(error instanceof Error ? error.message : 'Не удалось начать запись'); }
+  };
+  const stopRecording = () => { mediaRecorder.current?.stop(); setRecording(false); };
+
+  return <div className="mt-app">
+    <header className="mt-header">
+      <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
+      <div className="mt-group"><span className="live-dot" /> ЛИЧНОЕ ПРОСТРАНСТВО</div>
+    </header>
+    <main className="mt-main">
+      <div className="mt-hero"><div><div className="mt-kicker">ТВОЯ ГРУППА · ТВОЙ ЗВУК</div><h1>Создавайте музыку.<br/><em>Растите вместе.</em></h1><p>Репетиции, идеи, записи и развитие коллектива — в одном месте.</p></div><div className="mt-hero-art"><span>♫</span><i/><b/></div></div>
+      <div className="mt-workspace"><label>ТЕКУЩИЙ КОЛЛЕКТИВ</label><input className="mt-group-input" value={group} onChange={e => setGroup(e.target.value)} aria-label="Название коллектива"/></div>
+      <nav className="mt-tabs">{tabs.map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
+
+      {tab === 'Обзор' && <section className="mt-view">
+        <div className="mt-section-title"><div><label>РАБОЧАЯ ПАНЕЛЬ</label><h2>Привет, музыкант</h2></div><span className="mt-local">● Данные на устройстве</span></div>
+        <div className="mt-stats"><div><b>{notes.length}</b><span>Записей в дневнике</span></div><div><b>{ideas.length}</b><span>Музыкальных идей</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div>
+        <div className="mt-feature-grid">
+          <button onClick={() => setTab('Дневник')}><strong>01 / ДНЕВНИК</strong><span>Сохраняй риффы, тексты и музыкальные мысли.</span><b>Открыть →</b></button>
+          <button onClick={() => setTab('Идеи')}><strong>02 / БАНК ИДЕЙ</strong><span>Не теряй заготовки будущих песен.</span><b>Открыть →</b></button>
+          <button onClick={() => setTab('Цели')}><strong>03 / ЦЕЛИ ГРУППЫ</strong><span>Планируй релизы, концерты и развитие.</span><b>Открыть →</b></button>
+          <button onClick={() => setTab('Инструменты')}><strong>04 / ИНСТРУМЕНТЫ</strong><span>Метроном и запись репетиции.</span><b>Открыть →</b></button>
         </div>
-        <button className="icon-button notification" aria-label="Уведомления" onClick={() => action('Уведомления появятся после подключения аккаунта.')}>♧<i /></button>
-      </header>
+        <div className="mt-panel"><div className="mt-section-title"><div><label>БЛИЖАЙШЕЕ</label><h2>Репетиции</h2></div><button className="mt-link" onClick={() => setTab('Репетиции')}>Все события →</button></div>{rehearsals.length ? rehearsals.slice(0,2).map(r=><div className="mt-list-row" key={r.id}><b>{r.title}</b><span>{dateLabel(r.date)}{r.place ? ' · '+r.place : ''}</span></div>) : <p className="mt-empty">Пока нет запланированных репетиций. Добавь первую в календаре.</p>}</div>
+      </section>}
 
-      <main className="main-content">
-        <section className="welcome-row">
-          <div><p className="eyebrow">{greeting}</p><h1>Творчество начинается <span>здесь.</span></h1><p className="muted">Всё, что нужно вашей группе — в одном пространстве.</p></div>
-          <div className="sound-orb" aria-hidden="true"><span>♫</span><i /><b /></div>
-        </section>
+      {(tab === 'Дневник' || tab === 'Идеи') && <section className="mt-view">
+        <div className="mt-section-title"><div><label>{tab === 'Дневник' ? 'ЛИЧНЫЕ ЗАМЕТКИ' : 'ОБЩИЙ ТВОРЧЕСКИЙ ЗАПАС'}</label><h2>{tab === 'Дневник' ? 'Музыкальный дневник' : 'Банк идей'}</h2></div></div>
+        <div className="mt-panel mt-form"><input value={noteTitle} onChange={e=>setNoteTitle(e.target.value)} placeholder={tab === 'Дневник' ? 'Название заметки или риффа' : 'Название идеи или песни'}/><textarea value={noteBody} onChange={e=>setNoteBody(e.target.value)} placeholder="Опиши идею, тональность, настроение, аккорды, ссылку на демо..."/><button className="mt-red-button" onClick={()=>saveNote(tab === 'Дневник' ? 'note' : 'idea')}>＋ Сохранить {tab === 'Дневник' ? 'заметку' : 'идею'}</button></div>
+        <div className="mt-items">{(tab === 'Дневник' ? notes : ideas).map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)}</label><h3>{item.title}</h3><p>{item.body || 'Без описания'}</p></div><button onClick={()=>tab==='Дневник'?setNotes(prev=>prev.filter(x=>x.id!==item.id)):setIdeas(prev=>prev.filter(x=>x.id!==item.id))}>Удалить</button></article>)}</div>
+        {(tab === 'Дневник' ? notes : ideas).length===0 && <p className="mt-empty">Здесь пока пусто. Добавь первую запись выше.</p>}
+      </section>}
 
-        <section className="section-block">
-          <div className="section-heading"><div><p className="eyebrow">ВАШЕ ПРОСТРАНСТВО</p><h2>Мои коллективы</h2></div><button className="text-button" onClick={() => action('Создание коллектива подключим на следующем этапе.')}>＋ Создать</button></div>
-          <div className="group-switcher">
-            <button className={group === 'Северный Ветер' ? 'group-card active' : 'group-card'} onClick={() => setGroup('Северный Ветер')}>
-              <div className="group-art art-purple"><span>СВ</span><i>♫</i></div><div className="group-info"><strong>Северный Ветер</strong><small>5 участников · Рок</small><em className="online-dot">● Активный коллектив</em></div><span className="chevron">›</span>
-            </button>
-            <button className={group === 'Акустика' ? 'group-card active' : 'group-card'} onClick={() => setGroup('Акустика')}>
-              <div className="group-art art-green"><span>А</span><i>♪</i></div><div className="group-info"><strong>Акустика</strong><small>3 участника · Акустика</small><em className="online-dot">● Активный коллектив</em></div><span className="chevron">›</span>
-            </button>
-          </div>
-        </section>
+      {tab === 'Цели' && <section className="mt-view"><div className="mt-section-title"><div><label>ДВИЖЕНИЕ ВПЕРЁД</label><h2>Цели коллектива</h2></div><span className="mt-local">{goals.filter(g=>g.done).length} / {goals.length}</span></div><div className="mt-panel mt-inline-form"><input value={goalTitle} onChange={e=>setGoalTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGoal()} placeholder="Например: подготовить 8 песен к концерту"/><button className="mt-red-button" onClick={addGoal}>Добавить</button></div><div className="mt-items">{goals.map(g=><div className="mt-goal" key={g.id}><input type="checkbox" checked={g.done} onChange={()=>setGoals(prev=>prev.map(x=>x.id===g.id?{...x,done:!x.done}:x))}/><span className={g.done?'done':''}>{g.title}</span><button onClick={()=>setGoals(prev=>prev.filter(x=>x.id!==g.id))}>×</button></div>)}</div>{goals.length===0&&<p className="mt-empty">Добавь первую цель группы.</p>}</section>}
 
-        <section className="section-block">
-          <div className="section-heading"><div><p className="eyebrow">БЛИЖАЙШЕЕ СОБЫТИЕ</p><h2>Следующая репетиция</h2></div><span className="status-pill">Запланирована</span></div>
-          <div className="rehearsal-card">
-            <div className="date-tile"><strong>24</strong><span>НОЯ</span></div>
-            <div className="rehearsal-details"><strong>Репетиция — {group}</strong><p>Вторник · 19:00–22:00</p><p className="muted">Репетиционная база · Большой зал</p><div className="attendees"><span className="avatar a1">В</span><span className="avatar a2">А</span><span className="avatar a3">М</span><span className="avatar a4">Д</span><small>4 из 5 ответили</small></div></div>
-            <button className="arrow-button" onClick={() => setTab('Календарь')}>›</button>
-          </div>
-        </section>
+      {tab === 'Репетиции' && <section className="mt-view"><div className="mt-section-title"><div><label>ПЛАНИРОВАНИЕ</label><h2>Календарь репетиций</h2></div></div><div className="mt-panel mt-form"><input value={eventTitle} onChange={e=>setEventTitle(e.target.value)} placeholder="Название события"/><input type="datetime-local" value={eventDate} onChange={e=>setEventDate(e.target.value)}/><input value={eventPlace} onChange={e=>setEventPlace(e.target.value)} placeholder="Место (необязательно)"/><button className="mt-red-button" onClick={addRehearsal}>＋ Добавить событие</button></div><div className="mt-items">{rehearsals.map(r=><article className="mt-item" key={r.id}><div><label>{dateLabel(r.date)}</label><h3>{r.title}</h3><p>{r.place || 'Место не указано'}</p></div><button onClick={()=>setRehearsals(prev=>prev.filter(x=>x.id!==r.id))}>Удалить</button></article>)}</div>{rehearsals.length===0&&<p className="mt-empty">Событий пока нет. Создай первую репетицию.</p>}</section>}
 
-        <section className="ai-card">
-          <div className="ai-top"><div className="ai-icon">✳</div><span className="ai-label">ВАШ МУЗЫКАЛЬНЫЙ ЭКСПЕРТ</span><span className="ai-live"><i /> НА СТАРТЕ</span></div>
-          <h2>ИИ МУЗЫКАНТ</h2>
-          <p>Анализирует звучание, помогает исправлять ошибки и развивать ваш коллектив.</p>
-          <div className="ai-features"><span>♫ Анализ аудио</span><span>◷ Ритм и темп</span><span>↗ Рост группы</span></div>
-          <button className="primary-button" onClick={() => setTab('ИИ Музыкант')}>Открыть ИИ МУЗЫКАНТА <span>→</span></button>
-        </section>
+      {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
+        <div className="mt-panel mt-metronome"><label>МЕТРОНОМ</label><div className="mt-bpm"><button onClick={()=>setBpm(v=>Math.max(30,v-1))}>−</button><strong>{bpm}<small>BPM</small></strong><button onClick={()=>setBpm(v=>Math.min(240,v+1))}>＋</button></div><input type="range" min="30" max="240" value={bpm} onChange={e=>setBpm(Number(e.target.value))}/><button className="mt-red-button" onClick={()=>metronomeOn?stopMetronome():void startMetronome()}>{metronomeOn?'Остановить':'Запустить метроном'}</button></div>
+        <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции прямо в браузере. Запись останется доступна на этом устройстве, пока страница открыта.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a></div>}</div>
+      </section>}
 
-        <section className="section-block activity-section">
-          <div className="section-heading"><div><p className="eyebrow">НЕ ТЕРЯЙТЕ РИТМ</p><h2>Активность группы</h2></div><button className="text-button" onClick={() => setShowAll(!showAll)}>{showAll ? 'Свернуть' : 'Вся активность'}</button></div>
-          <div className="activity-list">
-            <div className="activity-item"><span className="activity-icon purple">♫</span><div><strong>Новая версия композиции</strong><p>«На краю» · демо v2 загружено</p></div><time>10:42</time></div>
-            <div className="activity-item"><span className="activity-icon green">✓</span><div><strong>Задание выполнено</strong><p>Вокальная партия · Анна</p></div><time>Вчера</time></div>
-            {showAll && <div className="activity-item"><span className="activity-icon red">★</span><div><strong>Добавлена цель коллектива</strong><p>Подготовить 10 песен к выступлению</p></div><time>20 ноя</time></div>}
-          </div>
-        </section>
-
-        {tab !== 'Главная' && <section className="module-panel">
-          <p className="eyebrow">РАЗДЕЛ ПРИЛОЖЕНИЯ</p><h2>{tab}</h2>
-          {tab === 'ИИ Музыкант' ? <><p className="muted">Запись с микрофона телефона, загрузка аудио и разбор исполнения будут доступны после подключения аудиомодуля и серверного анализа.</p><div className="module-actions"><button className="primary-button" onClick={() => action('Запись станет доступна после подключения аудиомодуля.')}>● Записать репетицию</button><button className="secondary-button" onClick={() => action('Загрузка аудио появится после подключения хранилища.')}>↑ Загрузить аудио</button></div></> : <p className="muted">Раздел подготовлен. Рабочие данные и синхронизация будут подключены на следующих этапах разработки.</p>}
-        </section>}
-      </main>
-
-      {notice && <div className="toast" role="status">{notice}</div>}
-
-      <nav className="bottom-nav" aria-label="Основная навигация">
-        {tabs.map(item => <button key={item.label} className={tab === item.label ? 'nav-item selected' : 'nav-item'} onClick={() => setTab(item.label)}><span className="nav-icon">{item.icon}</span><small>{item.label}</small></button>)}
-      </nav>
-    </div>
-  );
+      <footer className="mt-footer">MUSIC-TEAM <span>·</span> Локальная версия · Данные сохраняются в этом браузере</footer>
+    </main>
+    {toast&&<div className="mt-toast">{toast}</div>}
+    <nav className="mt-bottom-nav">{tabs.map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item==='Обзор'?'⌂':item==='Дневник'?'✎':item==='Идеи'?'♫':item==='Цели'?'◎':item==='Репетиции'?'▦':'◉'}<small>{item}</small></button>)}</nav>
+  </div>;
 }
-
 export default App;
