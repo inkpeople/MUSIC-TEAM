@@ -273,3 +273,21 @@ body{
 .mt-beat-lights i.accent{border:1px solid #a78bfa}
 .mt-beat-lights i.on{background:#2dd4bf;box-shadow:0 0 16px #2dd4bf99}
 .mt-beat-lights i.accent.on{background:#a78bfa;box-shadow:0 0 16px #a78bfa99}
+
+
+/* Public legal pages */
+.mt-legal-shell{min-height:100vh;background:radial-gradient(ellipse at 10% 0%,#45336f 0,transparent 36%),#20212a;color:#f4f1ff;padding:0 18px 48px}
+.mt-legal-header{max-width:900px;margin:0 auto;height:72px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #454657}
+.mt-legal-header a,.mt-legal-document a{color:#2dd4bf;text-decoration:none}
+.mt-legal-brand{font-weight:900;letter-spacing:2px;color:#fff!important}
+.mt-legal-document{max-width:820px;margin:42px auto;padding:clamp(20px,5vw,48px);border:1px solid #49465f;border-radius:20px;background:linear-gradient(145deg,#30313f,#252630);box-shadow:0 20px 70px #0004}
+.mt-legal-eyebrow{font-size:10px;font-weight:800;letter-spacing:2px;color:#a78bfa}
+.mt-legal-document h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:14px 0;color:#fff}
+.mt-legal-updated{font-size:12px;color:#b7b6c9;margin-bottom:30px}
+.mt-legal-document h2{font-size:18px;color:#fff;margin:28px 0 10px}
+.mt-legal-document p,.mt-legal-document li{font-size:14px;line-height:1.8;color:#d9d8e6}
+.mt-legal-document ul{padding-left:22px}
+.mt-legal-document li{padding:3px 0}
+.mt-legal-links{display:flex;flex-wrap:wrap;gap:18px;border-top:1px solid #49465f;padding-top:22px;margin-top:34px;font-size:13px}
+.mt-legal-note{border-left:3px solid #a78bfa;padding-left:14px;margin-top:28px!important;color:#aaa8bd!important;font-size:12px!important}
+@media(max-width:600px){.mt-legal-shell{padding-left:12px;padding-right:12px}.mt-legal-header{height:60px}.mt-legal-document{margin:20px auto;padding:22px 18px}.mt-legal-document p,.mt-legal-document li{font-size:13px}}
