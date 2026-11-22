@@ -34,6 +34,7 @@ const tabIcons: Record<Tab, IconName> = {
 };
 
 type Goal = { id: string; title: string; done: boolean };
+type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string };
 type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number};
 
 const tabs: Tab[] = ['Главная','Музыка','Библиотека','Сет-лист','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Аудиобанк','Задачи','Цели','Статистика','Участники','Кабинет','ИИ МУЗЫКАНТ'];
@@ -77,6 +78,10 @@ function MainApp() {
   const [recordUrl, setRecordUrl] = useState('');
   const [recordError, setRecordError] = useState('');
   const [toast, setToast] = useState('');
+  const [aiMessages, setAiMessages] = useState<AIChatMessage[]>(() => read('mt-ai-chat', []));
+  const [aiDraft, setAiDraft] = useState('');
+  const [aiSending, setAiSending] = useState(false);
+  const [aiError, setAiError] = useState('');
   const activeMember = members.find(member => member.id === activeMemberId) ?? members[0];
   const personalNotes = notes.filter(note => !note.ownerId || note.ownerId === activeMember?.id);
   const personalTasks = memberTasks.filter(task => task.memberId === activeMember?.id);
@@ -94,6 +99,7 @@ function MainApp() {
   useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
   useEffect(() => { localStorage.setItem('mt-member-tasks', JSON.stringify(memberTasks)); }, [memberTasks]);
   useEffect(() => { localStorage.setItem('mt-ideas', JSON.stringify(ideas)); }, [ideas]);
+  useEffect(() => { localStorage.setItem('mt-ai-chat', JSON.stringify(aiMessages)); }, [aiMessages]);
   useEffect(() => { localStorage.setItem('mt-goals', JSON.stringify(goals)); }, [goals]);
   useEffect(() => { localStorage.setItem('mt-rehearsals', JSON.stringify(rehearsals)); }, [rehearsals]); useEffect(()=>{localStorage.setItem('mt-songs',JSON.stringify(songs));},[songs]); useEffect(()=>{localStorage.setItem('mt-setlist',JSON.stringify(setlist));},[setlist]); useEffect(()=>{localStorage.setItem('mt-audio-items',JSON.stringify(audioItems));},[audioItems]);
   useEffect(() => () => {
@@ -132,6 +138,31 @@ function MainApp() {
     if (!eventTitle.trim() || !eventDate) { notify('Укажи название и дату репетиции'); return; }
     setRehearsals(prev => [...prev, { id: id(), title: eventTitle.trim(), date: eventDate, place: eventPlace.trim() }].sort((a,b) => a.date.localeCompare(b.date)));
     setEventTitle(''); setEventDate(''); setEventPlace('');
+  };
+  const sendAIMessage = async () => {
+    const text = aiDraft.trim();
+    if (!text || aiSending) return;
+    const userMessage: AIChatMessage = { id: id(), role: 'user', content: text, createdAt: new Date().toISOString() };
+    const next = [...aiMessages, userMessage];
+    setAiMessages(next);
+    setAiDraft('');
+    setAiError('');
+    setAiSending(true);
+    try {
+      const response = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'Не удалось получить ответ ИИ. Попробуй ещё раз.');
+      if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('ИИ вернул пустой ответ.');
+      setAiMessages(prev => [...prev, { id: id(), role: 'assistant', content: data.reply, createdAt: new Date().toISOString() }]);
+    } catch (error) {
+      setAiError(error instanceof Error ? error.message : 'Ошибка соединения с ИИ.');
+    } finally {
+      setAiSending(false);
+    }
   };
   const stopMetronome = () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -228,7 +259,24 @@ function MainApp() {
       {tab === 'Цели' && <section className="mt-view"><div className="mt-section-title"><div><label>ДВИЖЕНИЕ ВПЕРЁД</label><h2>Цели коллектива</h2></div><span className="mt-local">{goals.filter(g=>g.done).length} / {goals.length}</span></div><div className="mt-panel mt-inline-form"><input value={goalTitle} onChange={e=>setGoalTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGoal()} placeholder="Например: подготовить 8 песен к концерту"/><button className="mt-red-button" onClick={addGoal}>Добавить</button></div><div className="mt-items">{goals.map(g=><div className="mt-goal" key={g.id}><input type="checkbox" checked={g.done} onChange={()=>setGoals(prev=>prev.map(x=>x.id===g.id?{...x,done:!x.done}:x))}/><span className={g.done?'done':''}>{g.title}</span><button onClick={()=>setGoals(prev=>prev.filter(x=>x.id!==g.id))}>×</button></div>)}</div>{goals.length===0&&<p className="mt-empty">Добавь первую цель группы.</p>}</section>}
 
       {tab === 'Музыка' && <section className="mt-view"><div className="mt-section-title"><div><label>МУЗЫКАЛЬНОЕ ПРОСТРАНСТВО</label><h2>Музыка группы</h2></div></div><div className="mt-feature-grid"><button onClick={()=>setTab('Библиотека')}><strong>БИБЛИОТЕКА ПЕСЕН</strong><span>Тексты, аккорды, тональности и темп.</span><b>Открыть →</b></button><button onClick={()=>setTab('Сет-лист')}><strong>СЕТ-ЛИСТ</strong><span>Собери программу концерта.</span><b>Открыть →</b></button><button onClick={()=>setTab('Аудиобанк')}><strong>АУДИОБАНК</strong><span>Демо, черновики и записи.</span><b>Открыть →</b></button><button onClick={()=>setTab('Банк идей')}><strong>БАНК ИДЕЙ</strong><span>Риффы, мелодии и аранжировки.</span><b>Открыть →</b></button><button onClick={()=>setTab('Дневник')}><strong>ЛИЧНЫЙ ДНЕВНИК</strong><span>Личные музыкальные заметки.</span><b>Открыть →</b></button></div><p className="mt-empty">Библиотека и сет-лист сохраняются на этом устройстве. Общий доступ появится после подключения облака.</p></section>}
-      {tab === 'ИИ МУЗЫКАНТ' && <section className="mt-view"><div className="mt-section-title"><div><label>ЦИФРОВОЙ УЧАСТНИК КОЛЛЕКТИВА</label><h2>ИИ МУЗЫКАНТ</h2></div><span className="mt-local">ПОДГОТОВКА К ПОДКЛЮЧЕНИЮ</span></div><div className="mt-ai-hero"><div className="mt-ai-orb"><MusicIcon name="brain" size={38}/></div><div><h3>Твой музыкальный наставник</h3><p>Поможет разбирать партии, находить ошибки, улучшать сыгранность и планировать развитие группы.</p></div></div><div className="mt-feature-grid mt-ai-grid"><article><strong>АНАЛИЗ ИСПОЛНЕНИЯ</strong><span>Ритм, темп, точность, динамика и сыгранность.</span></article><article><strong>РАЗБОР ПАРТИЙ</strong><span>Гитара, бас, барабаны, вокал и аранжировка.</span></article><article><strong>РАБОТА НАД ОШИБКАМИ</strong><span>Замечания и упражнения для каждого участника.</span></article><article><strong>ПЛАН РАЗВИТИЯ</strong><span>Прогресс группы, цели и подготовка к концертам.</span></article></div><div className="mt-panel mt-form"><label>ЗАДАТЬ ВОПРОС ИИ МУЗЫКАНТУ</label><textarea placeholder="Например: как улучшить переход между куплетом и припевом?" disabled/><button className="mt-red-button" disabled>Чат подключим на следующем этапе</button><p className="mt-hint">Интерфейс ИИ уже добавлен. Для реальных ответов и анализа аудио нужно подключить модель и серверный API — сейчас они ещё не настроены.</p></div><div className="mt-panel mt-form"><label>ЗАГРУЗИТЬ ЗАПИСЬ ДЛЯ АНАЛИЗА</label><input type="file" accept="audio/*" disabled/><p className="mt-hint">Анализ аудиофайлов и дорожек будет активирован вместе с серверной частью ИИ.</p></div></section>}
+      {tab === 'ИИ МУЗЫКАНТ' && <section className="mt-view">
+        <div className="mt-section-title"><div><label>ЦИФРОВОЙ УЧАСТНИК КОЛЛЕКТИВА</label><h2>ИИ МУЗЫКАНТ</h2></div><span className="mt-local">МУЗЫКАЛЬНЫЙ НАСТАВНИК</span></div>
+        <div className="mt-ai-hero"><div className="mt-ai-orb"><MusicIcon name="brain" size={38}/></div><div><h3>Твой музыкальный наставник</h3><p>Помогает с теорией, практикой, ритмом, аранжировками, партиями и развитием группы. Задавай вопросы простым языком.</p></div></div>
+        <div className="mt-ai-chat">
+          <div className="mt-ai-chat-head"><span className="mt-ai-status-dot"/> <div><b>ИИ МУЗЫКАНТ</b><small>Эксперт по музыке и работе группы</small></div><button type="button" onClick={()=>{setAiMessages([]);setAiError('');}}>Очистить чат</button></div>
+          <div className="mt-ai-messages">
+            {!aiMessages.length && <div className="mt-ai-welcome"><span>♫</span><b>С чего начнём?</b><p>Могу помочь разобрать музыкальную теорию, подобрать упражнения, улучшить ритм, подготовить сет-лист или придумать аранжировку.</p><div className="mt-ai-suggestions">{['Как улучшить чувство ритма?','Помоги придумать структуру рок-песни','Как басу и барабанам играть плотнее вместе?'].map(q=><button type="button" key={q} onClick={()=>setAiDraft(q)}>{q}</button>)}</div></div>}
+            {aiMessages.map(message=><article key={message.id} className={'mt-ai-message '+message.role}><span>{message.role==='user'?'ТЫ':'ИИ МУЗЫКАНТ'}</span><p>{message.content}</p></article>)}
+            {aiSending&&<article className="mt-ai-message assistant"><span>ИИ МУЗЫКАНТ</span><p className="mt-ai-typing">Подбираю музыкальный ответ…</p></article>}
+          </div>
+          {aiError&&<p className="mt-ai-error">{aiError}</p>}
+          <form className="mt-ai-compose" onSubmit={e=>{e.preventDefault();void sendAIMessage();}}>
+            <textarea value={aiDraft} onChange={e=>setAiDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendAIMessage();}}} placeholder="Напиши вопрос о музыке, инструменте или репетиции…" rows={2}/>
+            <button className="mt-red-button" type="submit" disabled={!aiDraft.trim()||aiSending}>{aiSending?'Отправка…':'Отправить ↑'}</button>
+          </form>
+          <p className="mt-ai-footnote">История чата сохраняется в этом браузере. Не отправляй личные и конфиденциальные данные.</p>
+        </div>
+      </section>}
       {tab === 'Концерты' && <section className="mt-view"><div className="mt-section-title"><div><label>СЦЕНА И ВЫСТУПЛЕНИЯ</label><h2>Концерты</h2></div></div><div className="mt-panel"><p className="mt-empty">Здесь будут планы выступлений, сет-листы, площадки, расписание и архив концертных аудиозаписей.</p></div></section>}
       {tab === 'Чат' && <section className="mt-view"><div className="mt-section-title"><div><label>ОБЩЕНИЕ КОЛЛЕКТИВА</label><h2>Чат группы</h2></div></div><div className="mt-panel"><p className="mt-empty">Групповой чат и обсуждения песен подключаются после настройки участников и серверной синхронизации.</p></div></section>}
       {tab === 'Задачи' && <section className="mt-view"><div className="mt-section-title"><div><label>ЛИЧНЫЙ ПЛАН</label><h2>Задачи · {activeMember?.name}</h2></div><span className="mt-local">{personalTasks.filter(task=>task.done).length}/{personalTasks.length} выполнено</span></div><div className="mt-panel mt-inline-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addMemberTask()} placeholder="Например: выучить партию второго куплета"/><button className="mt-red-button" onClick={addMemberTask}>Добавить задачу</button></div><div className="mt-items">{personalTasks.map(task=><div className="mt-goal" key={task.id}><input type="checkbox" checked={task.done} onChange={()=>setMemberTasks(prev=>prev.map(item=>item.id===task.id?{...item,done:!item.done}:item))}/><span className={task.done?'done':''}>{task.title}</span><button onClick={()=>setMemberTasks(prev=>prev.filter(item=>item.id!==task.id))}>×</button></div>)}</div>{personalTasks.length===0&&<p className="mt-empty">Пока нет задач. Добавь личную музыкальную цель.</p>}</section>}
@@ -246,7 +294,8 @@ function MainApp() {
       {tab === 'Библиотека' && <section className="mt-view"><div className="mt-section-title"><div><label>КАТАЛОГ КОМПОЗИЦИЙ</label><h2>Библиотека песен</h2></div><span className="mt-local">{songs.length} песен</span></div><div className="mt-panel mt-form"><label>НОВАЯ КОМПОЗИЦИЯ</label><input value={songTitle} onChange={e=>setSongTitle(e.target.value)} placeholder="Название песни *"/><input value={songArtist} onChange={e=>setSongArtist(e.target.value)} placeholder="Автор / источник"/><div className="mt-inline-form"><input value={songKey} onChange={e=>setSongKey(e.target.value)} placeholder="Тональность"/><input type="number" min="1" max="300" value={songBpm} onChange={e=>setSongBpm(e.target.value)} placeholder="BPM"/></div><input value={songStructure} onChange={e=>setSongStructure(e.target.value)} placeholder="Структура: интро · куплет · припев · соло"/><textarea value={songLyrics} onChange={e=>setSongLyrics(e.target.value)} placeholder="Текст песни / аккорды"/><textarea value={songNotes} onChange={e=>setSongNotes(e.target.value)} placeholder="Заметки по аранжировке и партиям"/><button className="mt-red-button" onClick={addSong}>＋ Добавить песню</button></div><div className="mt-items">{songs.map(song=><article className="mt-item" key={song.id}><div><label>{song.key||'Тональность не указана'} {song.bpm ? ' · '+song.bpm+' BPM' : ''}</label><h3>{song.title}</h3><p>{song.artist||'Автор не указан'}{song.structure?' · '+song.structure:''}</p>{song.lyrics&&<p>{song.lyrics}</p>}{song.notes&&<p>{song.notes}</p>}<div className="mt-song-progress"><span>Готовность: {song.progress}%</span><input type="range" min="0" max="100" value={song.progress} onChange={e=>setSongs(prev=>prev.map(x=>x.id===song.id?{...x,progress:Number(e.target.value)}:x))}/></div></div><div><button onClick={()=>setSetlist(prev=>prev.includes(song.id)?prev:[...prev,song.id])}>＋ В сет-лист</button><button onClick={()=>setSongs(prev=>prev.filter(x=>x.id!==song.id))}>Удалить</button></div></article>)}</div>{!songs.length&&<p className="mt-empty">Добавь первую композицию в каталог.</p>}</section>}
       {tab === 'Сет-лист' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРОГРАММА ВЫСТУПЛЕНИЯ</label><h2>Сет-лист</h2></div><span className="mt-local">{setlist.length} треков</span></div><div className="mt-panel"><p className="mt-hint">Добавляй композиции из библиотеки и расставляй их в порядке выступления.</p>{setlist.map((sid,index)=>{const song=songs.find(x=>x.id===sid);return song?<div className="mt-list-row" key={sid}><b>{index+1}. {song.title}</b><span>{song.bpm? song.bpm+' BPM':''} <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index>0)[a[index-1],a[index]]=[a[index],a[index-1]];return a;})}>↑</button> <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index<a.length-1)[a[index+1],a[index]]=[a[index],a[index+1]];return a;})}>↓</button> <button className="mt-link" onClick={()=>setSetlist(prev=>prev.filter(x=>x!==sid))}>Убрать</button></span></div>:null;})}{!setlist.length&&<p className="mt-empty">Сет-лист пока пуст. Добавь песни из библиотеки.</p>}</div></section>}
       {tab === 'Аудиобанк' && <section className="mt-view"><div className="mt-section-title"><div><label>ДЕМО И ЗАПИСИ</label><h2>Аудиобанк</h2></div><span className="mt-local">На этом устройстве</span></div><div className="mt-panel mt-form"><label>ДОБАВИТЬ АУДИОФАЙЛ</label><input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;setAudioItems(prev=>[{id:id(),name:file.name,kind:file.type||'audio',createdAt:new Date().toISOString(),size:file.size},...prev]);notify('Файл добавлен в список аудиобанка');e.currentTarget.value='';}}/><p className="mt-hint">Сейчас сохраняется список файлов. Для хранения самих аудиозаписей и доступа всех участников нужно облачное хранилище.</p></div><div className="mt-items">{audioItems.map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)} · {(item.size/1024/1024).toFixed(1)} МБ</label><h3>{item.name}</h3><p>{item.kind}</p></div><button onClick={()=>setAudioItems(prev=>prev.filter(x=>x.id!==item.id))}>Убрать</button></article>)}</div>{!audioItems.length&&<p className="mt-empty">Аудиобанк пока пуст.</p>}</section>}
-\n      {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
+
+      {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
         <div className="mt-panel mt-metronome"><label>МЕТРОНОМ</label>
           <div className="mt-meter-picker"><span>РАЗМЕР ТАКТА</span><div className="mt-meter-options">{['free','2/4','3/4','4/4','5/4','6/8','7/8','9/8','12/8'].map(value=><button key={value} className={meter===value?'active':''} onClick={()=>{setMeter(value);setCurrentBeat(0);beatRef.current=0;}}>{value==='free'?'Без тактов':value}</button>)}</div></div>
           <div className="mt-beat-lights">{Array.from({length:meter==='free'?4:Number(meter.split('/')[0])},(_,i)=><i key={i} className={(metronomeOn&&currentBeat===i+1?'on ':'')+(i===0?'accent':'')}/>)}</div>
