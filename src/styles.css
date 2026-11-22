@@ -165,3 +165,37 @@ body{
  .mt-tile-icon{width:40px;height:40px;margin-bottom:11px}
  .mt-bottom-nav button{gap:5px}
 }
+
+
+/* Individual member cabinets */
+.mt-profile-shortcut{display:flex;align-items:center;gap:10px;text-align:left;border:1px solid #ffffff18!important;border-radius:16px;padding:8px 12px!important;background:#252735!important;color:#f7f5ff!important;cursor:pointer}
+.mt-profile-shortcut>span:nth-child(2){display:flex;flex-direction:column;gap:2px}
+.mt-profile-shortcut b{font-size:13px;color:#fff}
+.mt-profile-shortcut small{font-size:10px;color:#aaa7bd}
+.mt-avatar-small,.mt-member-avatar{display:grid;place-items:center;flex:0 0 auto;border-radius:50%;font-weight:800;color:#e8e1ff;background:linear-gradient(145deg,#7663a8,#276e70);border:1px solid #a78bfa66}
+.mt-avatar-small{width:34px;height:34px;font-size:14px}
+.mt-profile-chevron{color:#2dd4bf;font-size:19px}
+.mt-member-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;margin:16px 0 20px}
+.mt-member-card{display:flex;align-items:center;gap:12px;text-align:left;padding:14px;border:1px solid #ffffff17;border-radius:17px;background:#252735;color:#f7f5ff;cursor:pointer;min-width:0}
+.mt-member-card.active{border-color:#2dd4bf;box-shadow:0 0 0 1px #2dd4bf22,0 10px 25px #0003}
+.mt-member-avatar{width:44px;height:44px;font-size:19px}
+.mt-member-avatar.large{width:68px;height:68px;font-size:28px}
+.mt-member-meta{display:flex;flex-direction:column;gap:4px;min-width:0}
+.mt-member-meta b{font-size:14px;overflow:hidden;text-overflow:ellipsis}
+.mt-member-meta small{font-size:11px;color:#aaa7bd}
+.mt-member-open{margin-left:auto;color:#2dd4bf;font-size:11px;white-space:nowrap}
+.mt-cabinet-hero{display:flex;align-items:center;gap:16px;padding:20px;margin:16px 0;border:1px solid #ffffff18;border-radius:20px;background:linear-gradient(120deg,#302d43,#202e35)}
+.mt-cabinet-hero h3{margin:0 0 5px;font-size:21px;color:#fff}
+.mt-cabinet-hero p{margin:0 0 5px;color:#d0c8e7}
+.mt-cabinet-hero small{color:#9f9bb0;font-size:11px}
+.mt-cabinet-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mt-cabinet-actions button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px;border:1px solid #ffffff18;border-radius:13px;background:#292b39;color:#e9e5f5;font-size:12px;cursor:pointer}
+.mt-cabinet-actions button .mt-icon{color:#2dd4bf}
+.mt-switch-member{display:block;margin:16px auto 0}
+@media(max-width:600px){
+ .mt-profile-shortcut{padding:6px 8px!important;gap:7px}
+ .mt-profile-shortcut small{max-width:100px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .mt-cabinet-hero{padding:15px}
+ .mt-cabinet-actions{grid-template-columns:1fr}
+ .mt-member-list{grid-template-columns:1fr}
+}
