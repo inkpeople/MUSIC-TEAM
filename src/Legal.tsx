@@ -1,5 +1,3 @@
-import React from 'react';
-
 export default function LegalPage({ kind }: { kind: 'privacy' | 'terms' }) {
   const privacy = kind === 'privacy';
   return <div className="mt-legal-shell">
