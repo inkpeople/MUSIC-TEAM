@@ -146,28 +146,13 @@ function App() {
     try { await ctx.resume(); } catch { notify('Не удалось запустить звук'); return; }
     beatRef.current = 0;
     setCurrentBeat(1);
-    const numerator = meter === 'free' ? 0 : Number(meter.split('/')[0]);
-    const tick = () => {
-      const beat = beatRef.current;
-      const isAccent = meter !== 'free' && beat % numerator === 0;
-      const osc = ctx.createOscillator(); const gain = ctx.createGain();
-      osc.frequency.value = isAccent ? 1320 : 880;
-      gain.gain.setValueAtTime(0.0001, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(isAccent ? 0.24 : 0.16, ctx.currentTime + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
-      osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
-      beatRef.current = meter === 'free' ? 0 : (beat + 1) % numerator;
-      setCurrentBeat(meter === 'free' ? 0 : beatRef.current + 1);
-    };
     // Первый удар сразу, последующие идут с выбранной длительностью доли.
-    const isAccent = true;
     const osc = ctx.createOscillator(); const gain = ctx.createGain();
     osc.frequency.value = 1320;
     gain.gain.setValueAtTime(0.0001, ctx.currentTime);
     gain.gain.exponentialRampToValueAtTime(0.24, ctx.currentTime + 0.006);
     gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.065);
     osc.connect(gain); gain.connect(ctx.destination); osc.start(); osc.stop(ctx.currentTime + 0.07);
-    void isAccent;
     timerRef.current = window.setInterval(tick, 60000 / bpm * (meter === 'free' ? 1 : 4 / Number(meter.split('/')[1])));
     setMetronomeOn(true);
   };
