@@ -265,7 +265,8 @@ function MainApp() {
   </div>;
 }
 export default function App() {
-  const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+  const rawPath = window.location.pathname;
+  const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
   if (path === '/privacy') return <LegalPage kind="privacy" />;
   if (path === '/terms') return <LegalPage kind="terms" />;
   return <MainApp />;
