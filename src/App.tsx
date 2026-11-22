@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import LegalPage from './Legal';
 
 type Tab = 'Главная' | 'Музыка' | 'Библиотека' | 'Сет-лист' | 'Репетиции' | 'Концерты' | 'Чат' | 'Инструменты' | 'Дневник' | 'Банк идей' | 'Аудиобанк' | 'Задачи' | 'Цели' | 'Статистика' | 'Участники' | 'Кабинет' | 'ИИ МУЗЫКАНТ';
 type Note = { id: string; title: string; body: string; createdAt: string; ownerId?: string };
@@ -46,7 +47,7 @@ const dateLabel = (value: string) => {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 
-function App() {
+function MainApp() {
   const [tab, setTab] = useState<Tab>('Главная');
   const [group, setGroup] = useState('Моя группа');
   const [members, setMembers] = useState<Member[]>(() => { const saved = read<Member[]>('mt-members', []); return saved.length ? saved : [{ id: 'member-owner', name: 'Участник 1', role: 'Участник', instrument: '', bio: '', joinedAt: new Date().toISOString() }]; });
@@ -263,4 +264,9 @@ function App() {
     <nav className="mt-bottom-nav">{(['Главная','Музыка','Репетиции','Инструменты','Кабинет','ИИ МУЗЫКАНТ'] as Tab[]).map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}><MusicIcon name={tabIcons[item]} size={21}/><small>{item}</small></button>)}</nav>
   </div>;
 }
-export default App;
+export default function App() {
+  const path = window.location.pathname.replace(/\\/+$/, '') || '/';
+  if (path === '/privacy') return <LegalPage kind="privacy" />;
+  if (path === '/terms') return <LegalPage kind="terms" />;
+  return <MainApp />;
+}
