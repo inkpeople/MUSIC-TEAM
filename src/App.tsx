@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-type Tab = 'Обзор' | 'Дневник' | 'Идеи' | 'Цели' | 'Репетиции' | 'Инструменты';
+type Tab = 'Главная' | 'Музыка' | 'Репетиции' | 'Концерты' | 'Чат' | 'Инструменты' | 'Дневник' | 'Банк идей' | 'Задачи' | 'Цели' | 'Статистика' | 'Участники' | 'ИИ МУЗЫКАНТ';
 type Note = { id: string; title: string; body: string; createdAt: string };
 type Goal = { id: string; title: string; done: boolean };
 type Rehearsal = { id: string; title: string; date: string; place: string };
 
-const tabs: Tab[] = ['Обзор', 'Дневник', 'Идеи', 'Цели', 'Репетиции', 'Инструменты'];
+const tabs: Tab[] = ['Главная','Музыка','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Задачи','Цели','Статистика','Участники','ИИ МУЗЫКАНТ'];
 const read = <T,>(key: string, fallback: T): T => {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
@@ -17,7 +17,7 @@ const dateLabel = (value: string) => {
 };
 
 function App() {
-  const [tab, setTab] = useState<Tab>('Обзор');
+  const [tab, setTab] = useState<Tab>('Главная');
   const [group, setGroup] = useState('Моя группа');
   const [notes, setNotes] = useState<Note[]>(() => read('mt-notes', []));
   const [ideas, setIdeas] = useState<Note[]>(() => read('mt-ideas', []));
@@ -136,22 +136,22 @@ function App() {
     </header>
     <main className="mt-main">
       <div className="mt-hero"><div><div className="mt-kicker">ТВОЯ ГРУППА · ТВОЙ ЗВУК</div><h1>Создавайте музыку.<br/><em>Растите вместе.</em></h1><p>Репетиции, идеи, записи и развитие коллектива — в одном месте.</p></div><div className="mt-hero-art"><span>♫</span><i/><b/></div></div>
-      <div className="mt-workspace"><label>ТЕКУЩИЙ КОЛЛЕКТИВ</label><input className="mt-group-input" value={group} onChange={e => setGroup(e.target.value)} aria-label="Название коллектива"/></div>
+      <button className="mt-ai-banner" onClick={()=>setTab('ИИ МУЗЫКАНТ')}><span className="mt-ai-symbol">✦</span><span><b>ИИ МУЗЫКАНТ</b><small>Помощник группы · анализ партий · развитие звучания</small></span><strong>ОТКРЫТЬ →</strong></button><div className="mt-workspace"><label>ТЕКУЩИЙ КОЛЛЕКТИВ</label><input className="mt-group-input" value={group} onChange={e => setGroup(e.target.value)} aria-label="Название коллектива"/></div>
       <nav className="mt-tabs">{tabs.map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>{item}</button>)}</nav>
 
-      {tab === 'Обзор' && <section className="mt-view">
+      {tab === 'Главная' && <section className="mt-view">
         <div className="mt-section-title"><div><label>РАБОЧАЯ ПАНЕЛЬ</label><h2>Привет, музыкант</h2></div><span className="mt-local">● Данные на устройстве</span></div>
         <div className="mt-stats"><div><b>{notes.length}</b><span>Записей в дневнике</span></div><div><b>{ideas.length}</b><span>Музыкальных идей</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div>
         <div className="mt-feature-grid">
           <button onClick={() => setTab('Дневник')}><strong>01 / ДНЕВНИК</strong><span>Сохраняй риффы, тексты и музыкальные мысли.</span><b>Открыть →</b></button>
-          <button onClick={() => setTab('Идеи')}><strong>02 / БАНК ИДЕЙ</strong><span>Не теряй заготовки будущих песен.</span><b>Открыть →</b></button>
+          <button onClick={() => setTab('Банк идей')}><strong>02 / БАНК ИДЕЙ</strong><span>Не теряй заготовки будущих песен.</span><b>Открыть →</b></button>
           <button onClick={() => setTab('Цели')}><strong>03 / ЦЕЛИ ГРУППЫ</strong><span>Планируй релизы, концерты и развитие.</span><b>Открыть →</b></button>
           <button onClick={() => setTab('Инструменты')}><strong>04 / ИНСТРУМЕНТЫ</strong><span>Метроном и запись репетиции.</span><b>Открыть →</b></button>
         </div>
         <div className="mt-panel"><div className="mt-section-title"><div><label>БЛИЖАЙШЕЕ</label><h2>Репетиции</h2></div><button className="mt-link" onClick={() => setTab('Репетиции')}>Все события →</button></div>{rehearsals.length ? rehearsals.slice(0,2).map(r=><div className="mt-list-row" key={r.id}><b>{r.title}</b><span>{dateLabel(r.date)}{r.place ? ' · '+r.place : ''}</span></div>) : <p className="mt-empty">Пока нет запланированных репетиций. Добавь первую в календаре.</p>}</div>
       </section>}
 
-      {(tab === 'Дневник' || tab === 'Идеи') && <section className="mt-view">
+      {(tab === 'Дневник' || tab === 'Банк идей') && <section className="mt-view">
         <div className="mt-section-title"><div><label>{tab === 'Дневник' ? 'ЛИЧНЫЕ ЗАМЕТКИ' : 'ОБЩИЙ ТВОРЧЕСКИЙ ЗАПАС'}</label><h2>{tab === 'Дневник' ? 'Музыкальный дневник' : 'Банк идей'}</h2></div></div>
         <div className="mt-panel mt-form"><input value={noteTitle} onChange={e=>setNoteTitle(e.target.value)} placeholder={tab === 'Дневник' ? 'Название заметки или риффа' : 'Название идеи или песни'}/><textarea value={noteBody} onChange={e=>setNoteBody(e.target.value)} placeholder="Опиши идею, тональность, настроение, аккорды, ссылку на демо..."/><button className="mt-red-button" onClick={()=>saveNote(tab === 'Дневник' ? 'note' : 'idea')}>＋ Сохранить {tab === 'Дневник' ? 'заметку' : 'идею'}</button></div>
         <div className="mt-items">{(tab === 'Дневник' ? notes : ideas).map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)}</label><h3>{item.title}</h3><p>{item.body || 'Без описания'}</p></div><button onClick={()=>tab==='Дневник'?setNotes(prev=>prev.filter(x=>x.id!==item.id)):setIdeas(prev=>prev.filter(x=>x.id!==item.id))}>Удалить</button></article>)}</div>
@@ -160,6 +160,13 @@ function App() {
 
       {tab === 'Цели' && <section className="mt-view"><div className="mt-section-title"><div><label>ДВИЖЕНИЕ ВПЕРЁД</label><h2>Цели коллектива</h2></div><span className="mt-local">{goals.filter(g=>g.done).length} / {goals.length}</span></div><div className="mt-panel mt-inline-form"><input value={goalTitle} onChange={e=>setGoalTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addGoal()} placeholder="Например: подготовить 8 песен к концерту"/><button className="mt-red-button" onClick={addGoal}>Добавить</button></div><div className="mt-items">{goals.map(g=><div className="mt-goal" key={g.id}><input type="checkbox" checked={g.done} onChange={()=>setGoals(prev=>prev.map(x=>x.id===g.id?{...x,done:!x.done}:x))}/><span className={g.done?'done':''}>{g.title}</span><button onClick={()=>setGoals(prev=>prev.filter(x=>x.id!==g.id))}>×</button></div>)}</div>{goals.length===0&&<p className="mt-empty">Добавь первую цель группы.</p>}</section>}
 
+      {tab === 'Музыка' && <section className="mt-view"><div className="mt-section-title"><div><label>МУЗЫКАЛЬНАЯ БИБЛИОТЕКА</label><h2>Музыка группы</h2></div></div><div className="mt-feature-grid"><button onClick={()=>setTab('Банк идей')}><strong>БАНК ИДЕЙ</strong><span>Риффы, мелодии, тексты и аранжировки.</span><b>Открыть →</b></button><button onClick={()=>setTab('Дневник')}><strong>ЛИЧНЫЙ ДНЕВНИК</strong><span>Голосовые заметки и музыкальные наброски.</span><b>Открыть →</b></button></div><p className="mt-empty">Общая облачная библиотека аудио появится после подключения серверного хранилища.</p></section>}
+      {tab === 'ИИ МУЗЫКАНТ' && <section className="mt-view"><div className="mt-section-title"><div><label>ЦИФРОВОЙ УЧАСТНИК КОЛЛЕКТИВА</label><h2>ИИ МУЗЫКАНТ</h2></div><span className="mt-local">ПОДГОТОВКА К ПОДКЛЮЧЕНИЮ</span></div><div className="mt-ai-hero"><div className="mt-ai-orb">✦</div><div><h3>Твой музыкальный наставник</h3><p>Поможет разбирать партии, находить ошибки, улучшать сыгранность и планировать развитие группы.</p></div></div><div className="mt-feature-grid mt-ai-grid"><article><strong>АНАЛИЗ ИСПОЛНЕНИЯ</strong><span>Ритм, темп, точность, динамика и сыгранность.</span></article><article><strong>РАЗБОР ПАРТИЙ</strong><span>Гитара, бас, барабаны, вокал и аранжировка.</span></article><article><strong>РАБОТА НАД ОШИБКАМИ</strong><span>Замечания и упражнения для каждого участника.</span></article><article><strong>ПЛАН РАЗВИТИЯ</strong><span>Прогресс группы, цели и подготовка к концертам.</span></article></div><div className="mt-panel mt-form"><label>ЗАДАТЬ ВОПРОС ИИ МУЗЫКАНТУ</label><textarea placeholder="Например: как улучшить переход между куплетом и припевом?" disabled/><button className="mt-red-button" disabled>Чат подключим на следующем этапе</button><p className="mt-hint">Интерфейс ИИ уже добавлен. Для реальных ответов и анализа аудио нужно подключить модель и серверный API — сейчас они ещё не настроены.</p></div><div className="mt-panel mt-form"><label>ЗАГРУЗИТЬ ЗАПИСЬ ДЛЯ АНАЛИЗА</label><input type="file" accept="audio/*" disabled/><p className="mt-hint">Анализ аудиофайлов и дорожек будет активирован вместе с серверной частью ИИ.</p></div></section>}
+      {tab === 'Концерты' && <section className="mt-view"><div className="mt-section-title"><div><label>СЦЕНА И ВЫСТУПЛЕНИЯ</label><h2>Концерты</h2></div></div><div className="mt-panel"><p className="mt-empty">Здесь будут планы выступлений, сет-листы, площадки, расписание и архив концертных аудиозаписей.</p></div></section>}
+      {tab === 'Чат' && <section className="mt-view"><div className="mt-section-title"><div><label>ОБЩЕНИЕ КОЛЛЕКТИВА</label><h2>Чат группы</h2></div></div><div className="mt-panel"><p className="mt-empty">Групповой чат и обсуждения песен подключаются после настройки участников и серверной синхронизации.</p></div></section>}
+      {tab === 'Задачи' && <section className="mt-view"><div className="mt-section-title"><div><label>ПОДГОТОВКА К РЕПЕТИЦИЯМ</label><h2>Задачи участников</h2></div></div><div className="mt-panel"><p className="mt-empty">Здесь будут персональные задания, сроки и отметки готовности партий.</p></div></section>}
+      {tab === 'Статистика' && <section className="mt-view"><div className="mt-section-title"><div><label>ДИНАМИКА КОЛЛЕКТИВА</label><h2>Статистика</h2></div></div><div className="mt-stats"><div><b>{rehearsals.length}</b><span>Репетиций запланировано</span></div><div><b>{ideas.length}</b><span>Идей сохранено</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div></section>}
+      {tab === 'Участники' && <section className="mt-view"><div className="mt-section-title"><div><label>СОСТАВ</label><h2>Участники группы</h2></div></div><div className="mt-panel"><p className="mt-empty">Профили, роли, инструменты участников и приглашения появятся после настройки аккаунтов и групп.</p></div></section>}
       {tab === 'Репетиции' && <section className="mt-view"><div className="mt-section-title"><div><label>ПЛАНИРОВАНИЕ</label><h2>Календарь репетиций</h2></div></div><div className="mt-panel mt-form"><input value={eventTitle} onChange={e=>setEventTitle(e.target.value)} placeholder="Название события"/><input type="datetime-local" value={eventDate} onChange={e=>setEventDate(e.target.value)}/><input value={eventPlace} onChange={e=>setEventPlace(e.target.value)} placeholder="Место (необязательно)"/><button className="mt-red-button" onClick={addRehearsal}>＋ Добавить событие</button></div><div className="mt-items">{rehearsals.map(r=><article className="mt-item" key={r.id}><div><label>{dateLabel(r.date)}</label><h3>{r.title}</h3><p>{r.place || 'Место не указано'}</p></div><button onClick={()=>setRehearsals(prev=>prev.filter(x=>x.id!==r.id))}>Удалить</button></article>)}</div>{rehearsals.length===0&&<p className="mt-empty">Событий пока нет. Создай первую репетицию.</p>}</section>}
 
       {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
@@ -170,7 +177,7 @@ function App() {
       <footer className="mt-footer">MUSIC-TEAM <span>·</span> Локальная версия · Данные сохраняются в этом браузере</footer>
     </main>
     {toast&&<div className="mt-toast">{toast}</div>}
-    <nav className="mt-bottom-nav">{tabs.map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item==='Обзор'?'⌂':item==='Дневник'?'✎':item==='Идеи'?'♫':item==='Цели'?'◎':item==='Репетиции'?'▦':'◉'}<small>{item}</small></button>)}</nav>
+    <nav className="mt-bottom-nav">{tabs.map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item==='Обзор'?'⌂':item==='Дневник'?'✎':item==='Банк идей'?'♫':item==='Цели'?'◎':item==='Репетиции'?'▦':'◉'}<small>{item}</small></button>)}</nav>
   </div>;
 }
 export default App;
