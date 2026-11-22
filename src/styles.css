@@ -32,3 +32,115 @@
 .mt-tabs button.active{color:#fff!important}
 .mt-item p,.mt-empty,.mt-hint{color:#c4baba!important}
 @media(max-width:650px){.mt-ai-banner{padding:12px;gap:10px}.mt-ai-banner small{font-size:9px}.mt-ai-banner>strong{font-size:8px}.mt-ai-hero{padding:16px;gap:13px}.mt-ai-orb{width:58px;height:58px;flex-basis:58px;font-size:29px}.mt-ai-hero h3{font-size:18px}.mt-ai-hero p{font-size:10px}.mt-bottom-nav button{flex-basis:62px}}
+
+
+/* MUSIC-TEAM visual theme: graphite, violet and turquoise */
+:root{
+  color:#f4f1ff;
+  background:#20212a;
+  --bg:#20212a;
+  --panel:#292a36;
+  --panel2:#30313f;
+  --line:#454657;
+  --muted:#b7b6c9;
+  --red:#a78bfa;
+  --red2:#c4b5fd;
+  --white:#f4f1ff;
+}
+body{
+  color:#f4f1ff;
+  background:
+    radial-gradient(ellipse at 12% -8%,#45336f 0,transparent 38%),
+    radial-gradient(ellipse at 95% 8%,#174b50 0,transparent 32%),
+    #20212a;
+}
+.mt-logo{
+  border-color:#8b5cf6;
+  background:linear-gradient(145deg,#403064,#20212a);
+  box-shadow:0 0 24px #8b5cf633;
+}
+.mt-logo span,.mt-hero h1 em{color:#2dd4bf!important}
+.live-dot{background:#2dd4bf;box-shadow:0 0 9px #2dd4bf}
+.mt-kicker,.mt-section-title label,.mt-workspace label,.mt-panel>label{
+  color:#a78bfa!important;
+}
+.mt-hero-art{
+  color:#2dd4bf;
+  border-color:#2dd4bf55;
+  background:radial-gradient(circle,#2dd4bf24,transparent 65%);
+  box-shadow:0 0 70px #2dd4bf18;
+}
+.mt-hero-art i,.mt-hero-art b{border-color:#8b5cf655}
+.mt-group-input,.mt-form input,.mt-form textarea,.mt-inline-form input{
+  background:#20212a;
+  border-color:#55536d;
+}
+.mt-tabs button.active{
+  background:#39304f;
+  border-color:#8b5cf6;
+  color:#fff;
+}
+.mt-stats div,.mt-feature-grid button,.mt-panel{
+  background:linear-gradient(145deg,#30313f,#252630);
+  border-color:#49465f;
+}
+.mt-stats b,.mt-feature-grid strong,.mt-link,.mt-item label,.mt-playback a{
+  color:#2dd4bf;
+}
+.mt-feature-grid button:hover{border-color:#2dd4bf}
+.mt-form input:focus,.mt-form textarea:focus,.mt-inline-form input:focus{
+  border-color:#a78bfa;
+}
+.mt-red-button{
+  background:linear-gradient(100deg,#7046c8,#8b5cf6);
+  color:#fff;
+}
+.mt-stop-button{background:#285b60}
+.mt-item,.mt-goal,.mt-ai-grid article{
+  background:#292a36;
+  border-color:#49465f;
+}
+.mt-item button,.mt-goal button{color:#2dd4bf}
+.mt-goal input,.mt-metronome input[type=range]{accent-color:#2dd4bf}
+.mt-bpm small{color:#2dd4bf}
+.mt-bpm button{
+  border-color:#8b5cf6;
+  background:#343047;
+}
+.mt-ai-banner{
+  border-color:#8b5cf6;
+  background:linear-gradient(105deg,#3d2d62,#202f37 82%);
+  box-shadow:0 8px 35px #8b5cf618;
+}
+.mt-ai-symbol{
+  background:linear-gradient(135deg,#8b5cf6,#2dd4bf);
+  color:#fff;
+  box-shadow:0 0 22px #8b5cf655;
+}
+.mt-ai-banner small{color:#d5d2e8}
+.mt-ai-banner>strong,.mt-ai-grid article strong{color:#2dd4bf}
+.mt-ai-hero{
+  border-color:#65518e;
+  background:radial-gradient(circle at 10% 50%,#443268,#25343a 65%,#252630);
+}
+.mt-ai-orb{
+  border-color:#2dd4bf;
+  color:#2dd4bf;
+  box-shadow:0 0 35px #2dd4bf40;
+}
+.mt-ai-grid article span{color:#e1e0ed}
+.mt-toast{
+  background:#343047;
+  border-color:#8b5cf6;
+}
+.mt-footer span{color:#2dd4bf}
+.mt-bottom-nav{
+  background:#20212aef;
+  border-color:#51456f;
+}
+.mt-bottom-nav button.active{color:#2dd4bf}
+.mt-workspace label,.mt-section-title label,.mt-panel>label{color:#b9a5ff!important}
+.mt-empty,.mt-hint,.mt-local,.mt-group{color:#c2c1d2}
+.mt-error{color:#ff9bba}
+.mt-tabs button{color:#ddd!important}
+.mt-tabs button.active{color:#fff!important}
