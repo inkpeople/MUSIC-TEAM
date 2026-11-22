@@ -177,7 +177,7 @@ function App() {
       <footer className="mt-footer">MUSIC-TEAM <span>·</span> Локальная версия · Данные сохраняются в этом браузере</footer>
     </main>
     {toast&&<div className="mt-toast">{toast}</div>}
-    <nav className="mt-bottom-nav">{tabs.map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item==='Обзор'?'⌂':item==='Дневник'?'✎':item==='Банк идей'?'♫':item==='Цели'?'◎':item==='Репетиции'?'▦':'◉'}<small>{item}</small></button>)}</nav>
+    <nav className="mt-bottom-nav">{tabs.map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}>{item==='Главная'?'⌂':item==='Дневник'?'✎':item==='Банк идей'?'♫':item==='Цели'?'◎':item==='Репетиции'?'▦':'◉'}<small>{item}</small></button>)}</nav>
   </div>;
 }
 export default App;
