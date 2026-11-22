@@ -260,3 +260,16 @@ body{
 .mt-list-row>span{display:flex;flex-direction:column;gap:4px}
 .mt-list-row small{color:#c4c3d2;font-size:11px}
 @media(max-width:420px){.mt-calendar-grid{gap:3px}.mt-calendar-day{min-height:39px;border-radius:8px}.mt-calendar-panel{padding:12px!important}}
+
+
+/* Configurable metronome */
+.mt-meter-picker{margin:8px 0 16px}
+.mt-meter-picker>span{display:block;margin-bottom:9px;color:#c4b5fd;font-size:10px;font-weight:800;letter-spacing:1px}
+.mt-meter-options{display:flex;flex-wrap:wrap;gap:8px}
+.mt-meter-options button{padding:9px 13px;border:1px solid #514b68;border-radius:10px;background:#292a36;color:#f7f7fc;font-weight:700;font-size:12px}
+.mt-meter-options button.active{border-color:#2dd4bf;background:#254143;color:#fff;box-shadow:0 0 0 1px #2dd4bf33}
+.mt-beat-lights{display:flex;justify-content:center;gap:12px;margin:16px 0 20px;min-height:14px}
+.mt-beat-lights i{width:12px;height:12px;border-radius:50%;background:#515263;box-shadow:inset 0 1px 3px #0008}
+.mt-beat-lights i.accent{border:1px solid #a78bfa}
+.mt-beat-lights i.on{background:#2dd4bf;box-shadow:0 0 16px #2dd4bf99}
+.mt-beat-lights i.accent.on{background:#a78bfa;box-shadow:0 0 16px #a78bfa99}
