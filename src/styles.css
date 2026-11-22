@@ -199,3 +199,33 @@ body{
  .mt-cabinet-actions{grid-template-columns:1fr}
  .mt-member-list{grid-template-columns:1fr}
 }
+
+
+/* Contrast fix: no black labels or icons on graphite surfaces */
+:root{color-scheme:dark}
+.mt-main button,.mt-main a,.mt-main input,.mt-main select,.mt-main textarea,
+.mt-header button,.mt-header a,.mt-tabs button,.mt-bottom-nav button,
+.mt-panel button,.mt-panel label,.mt-panel h1,.mt-panel h2,.mt-panel h3,
+.mt-member-card,.mt-member-card *,.mt-cabinet-hero,
+.mt-cabinet-hero h3,.mt-cabinet-hero p,.mt-cabinet-hero small,
+.mt-feature-grid button,.mt-feature-grid button *,.mt-stats div,.mt-stats div *,
+.mt-item,.mt-item h3,.mt-item p,.mt-goal,.mt-goal span,.mt-list-row,
+.mt-list-row span,.mt-inline-form input,.mt-form input,.mt-form textarea,.mt-form select{
+ color:#f7f7fc;
+}
+.mt-main button svg,.mt-header button svg,.mt-tabs button svg,
+.mt-bottom-nav button svg,.mt-panel button svg,.mt-feature-grid button svg,
+.mt-cabinet-actions button svg{color:#f7f7fc;stroke:currentColor}
+.mt-main input::placeholder,.mt-main textarea::placeholder,
+.mt-form input::placeholder,.mt-inline-form input::placeholder{color:#b9b8c8;opacity:1}
+.mt-main select option,.mt-form select option{background:#292a36;color:#f7f7fc}
+.mt-tabs button.active,.mt-bottom-nav button.active{color:#2dd4bf!important}
+.mt-tabs button.active svg,.mt-bottom-nav button.active svg{color:#2dd4bf!important}
+.mt-feature-grid button strong,.mt-stats b,.mt-item label,
+.mt-link,.mt-playback a,.mt-member-open,.mt-profile-chevron,
+.mt-cabinet-actions button .mt-icon{color:#2dd4bf!important}
+.mt-workspace label,.mt-section-title label,.mt-panel>label{color:#c4b5fd!important}
+.mt-empty,.mt-hint,.mt-local,.mt-group,.mt-member-meta small,
+.mt-profile-shortcut small{color:#c4c3d2!important}
+.mt-group-input{color:#f7f7fc!important}
+.mt-group-input::placeholder{color:#b9b8c8!important}
