@@ -239,3 +239,24 @@ body{
 .mt-song-card>div:last-child button:first-child{color:#2dd4bf}
 .mt-song-card p{margin-top:7px}
 .mt-goal small{color:#2dd4bf}
+
+
+/* Monthly rehearsal calendar */
+.mt-calendar-panel{padding:16px!important}
+.mt-calendar-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}
+.mt-calendar-heading h3{margin:0;color:#f7f7fc;text-transform:capitalize;font-size:17px}
+.mt-calendar-heading button{width:38px;height:38px;border-radius:11px;border:1px solid #514b68;background:#302d40;color:#fff;font-size:25px;line-height:1}
+.mt-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.mt-calendar-weekdays{margin-bottom:7px}
+.mt-calendar-weekdays span{text-align:center;color:#aaa6bd;font-size:11px;font-weight:700;padding:6px 0}
+.mt-calendar-day{position:relative;min-height:43px;border:1px solid transparent;border-radius:10px;background:#292a36;color:#f7f7fc;font-size:14px;display:flex;align-items:center;justify-content:center}
+.mt-calendar-day.outside{color:#777587;background:#242530}
+.mt-calendar-day.selected{border-color:#2dd4bf;background:#253c3d;color:#fff;font-weight:800}
+.mt-calendar-day.has-event:after{content:"";position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:#2dd4bf}
+.mt-calendar-legend{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;color:#c4c3d2;font-size:11px}
+.mt-calendar-legend span{display:flex;align-items:center;gap:7px}
+.mt-calendar-legend i{width:7px;height:7px;border-radius:50%;background:#2dd4bf}
+.mt-calendar-legend button{border:0;background:transparent;color:#2dd4bf;font-weight:700}
+.mt-list-row>span{display:flex;flex-direction:column;gap:4px}
+.mt-list-row small{color:#c4c3d2;font-size:11px}
+@media(max-width:420px){.mt-calendar-grid{gap:3px}.mt-calendar-day{min-height:39px;border-radius:8px}.mt-calendar-panel{padding:12px!important}}
