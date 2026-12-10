@@ -447,11 +447,11 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       const link=links[0] as any;const band=Array.isArray(link.bands)?link.bands[0]:link.bands;
       if(!band)throw new Error('Не удалось загрузить группу.');
       const [{data:rows,error:membersError},{data:cloud,error:cloudError}]=await Promise.all([
-        supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio)').eq('band_id',band.id),
+        supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio,instrument)').eq('band_id',band.id),
         supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle()
       ]);
       if(membersError)throw membersError;if(cloudError)throw cloudError;
-      const mapped=(rows||[]).map((row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl:p?.avatar_url||undefined};});
+      const mapped=(rows||[]).map((row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl:p?.avatar_url||undefined};});
       if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>);
       else if(link.role==='OWNER'){const {data:legacy}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();if(legacy?.data)applyCloudData(legacy.data as Record<string,unknown>);}
       localStorage.setItem('mt-group',JSON.stringify(band.name));localStorage.setItem('mt-members',JSON.stringify(mapped));localStorage.setItem('mt-active-member',JSON.stringify(session.user.id));
@@ -491,8 +491,6 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const updateProfile=async(name:string,instrument:string,bio:string)=>{
     const {error:profileError}=await supabase.from('profiles').update({display_name:name,instrument,bio}).eq('id',session.user.id);
     if(profileError)throw profileError;
-    const {error:memberError}=await supabase.from('band_members').update({instrument}).eq('band_id',team?.bandId).eq('user_id',session.user.id);
-    if(memberError)throw memberError;
     setTeam(prev=>prev?{...prev,members:prev.members.map(m=>m.id===session.user.id?{...m,name,instrument,bio}:m)}:prev);
   };
   if(loading||busy&&!team)return <div className="mt-auth-screen">Загружаем личный профиль и состав группы…</div>;
