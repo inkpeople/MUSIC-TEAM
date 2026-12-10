@@ -27,7 +27,7 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(405).json({ error: "Метод не поддерживается." });
   }
 
-  const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  const token = process.env.VERCEL_OIDC_TOKEN || process.env.AI_GATEWAY_API_KEY;
   if (!token) {
     return res.status(503).json({
       error: "ИИ пока не подключён: в Vercel нужно включить AI Gateway или добавить AI_GATEWAY_API_KEY в переменные окружения."
