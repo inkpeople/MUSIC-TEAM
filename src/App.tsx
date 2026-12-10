@@ -3,8 +3,10 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import LegalPage from './Legal';
 
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
-const CLOUD_KEYS = ['mt-group','mt-members','mt-active-member','mt-notes','mt-member-tasks','mt-ideas','mt-ai-chat','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items'];
-function applyCloudData(data: Record<string, unknown>) { for (const key of CLOUD_KEYS) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
+const CLOUD_KEYS = ['mt-group','mt-ideas','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items'];
+const PERSONAL_KEYS = ['mt-notes','mt-member-tasks','mt-ai-chat'];
+function applyCloudData(data: Record<string, unknown>, keys: string[] = CLOUD_KEYS) { for (const key of keys) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
+function clearLocalData(keys: string[]) { for (const key of keys) localStorage.removeItem(key); }
 
 
 type Tab = 'Главная' | 'Музыка' | 'Библиотека' | 'Сет-лист' | 'Репетиции' | 'Концерты' | 'Чат' | 'Инструменты' | 'Дневник' | 'Банк идей' | 'Аудиобанк' | 'Задачи' | 'Цели' | 'Статистика' | 'Участники' | 'Кабинет' | 'ИИ МУЗЫКАНТ';
@@ -138,21 +140,38 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   const lastCloudWrite = useRef(0);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
-      const data = { 'mt-group': group, 'mt-members': members, 'mt-active-member': activeMemberId, 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ideas': ideas, 'mt-ai-chat': aiMessages, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
+      const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
       const updatedAt = new Date().toISOString();
       lastCloudWrite.current = Date.parse(updatedAt);
       await supabase.from('music_team_band_data').upsert({ band_id: bandId, data, updated_by: userId, updated_at: updatedAt }, { onConflict: 'band_id' });
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [userId, bandId, group, members, activeMemberId, notes, memberTasks, ideas, aiMessages, goals, rehearsals, songs, setlist, audioItems]);
+  }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems]);
   useEffect(() => {
-    const channel = supabase.channel('music-team-sync-' + bandId).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'music_team_band_data', filter: 'band_id=eq.' + bandId }, payload => {
-      const remoteAt = Date.parse(String(payload.new.updated_at || ''));
-      if (payload.new.updated_by !== userId && remoteAt > lastCloudWrite.current + 1500) {
-        const ok = window.confirm('В MUSIC-TEAM появились более новые данные с другого устройства. Обновить приложение и загрузить их?');
-        if (ok) { applyCloudData((payload.new.data || {}) as Record<string, unknown>); window.location.reload(); }
-      }
-    }).subscribe();
+    const timer = window.setTimeout(async () => {
+      const data = { 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages };
+      const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) console.error('MUSIC-TEAM personal cloud sync failed', error.message);
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [userId, notes, memberTasks, aiMessages]);
+  useEffect(() => {
+    const channel = supabase.channel('music-team-sync-' + bandId + '-' + userId)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_band_data', filter: 'band_id=eq.' + bandId }, payload => {
+        const remote = payload.new as Record<string, unknown>;
+        const remoteAt = Date.parse(String(remote.updated_at || ''));
+        if (remote.updated_by !== userId && remoteAt > lastCloudWrite.current + 1500) {
+          const ok = window.confirm('В MUSIC-TEAM появились более новые общие данные с другого устройства. Обновить приложение и загрузить их?');
+          if (ok) { applyCloudData((remote.data || {}) as Record<string, unknown>, CLOUD_KEYS); window.location.reload(); }
+        }
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_user_data', filter: 'user_id=eq.' + userId }, payload => {
+        const remote = payload.new as Record<string, unknown>;
+        if (remote.user_id === userId) {
+          const ok = window.confirm('Личные данные обновлены на другом устройстве. Загрузить изменения?');
+          if (ok) { applyCloudData((remote.data || {}) as Record<string, unknown>, PERSONAL_KEYS); window.location.reload(); }
+        }
+      }).subscribe();
     return () => { void supabase.removeChannel(channel); };
   }, [userId, bandId]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
@@ -408,7 +427,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
           if(error)throw error;if(data.session)onAuthenticated(data.session);
         }
       }else{
-        if(!/^\\+[1-9]\\d{7,14}$/.test(phone.trim()))throw new Error('Введи номер в международном формате, например +79991234567.');
+        if(!/^\+[1-9]\d{7,14}$/.test(phone.trim()))throw new Error('Введи номер в международном формате, например +79991234567.');
         if(!otpSent){
           const {error}=await supabase.auth.signInWithOtp({phone:phone.trim(),options:{shouldCreateUser:mode==='signup',data:{display_name:displayName.trim()}}});
           if(error)throw error;setOtpSent(true);setMessage('Код отправлен по SMS. Введи его ниже.');
@@ -452,8 +471,12 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       ]);
       if(membersError)throw membersError;if(cloudError)throw cloudError;
       const mapped=(rows||[]).map((row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl:p?.avatar_url||undefined};});
-      if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>);
-      else if(link.role==='OWNER'){const {data:legacy}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();if(legacy?.data)applyCloudData(legacy.data as Record<string,unknown>);}
+      clearLocalData([...CLOUD_KEYS, ...PERSONAL_KEYS]);
+      if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>, CLOUD_KEYS);
+      const {data:personal,error:personalError}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
+      if(personalError)throw personalError;
+      if(personal?.data)applyCloudData(personal.data as Record<string,unknown>, PERSONAL_KEYS);
+      else if(cloud?.data && link.role==='OWNER')applyCloudData(cloud.data as Record<string,unknown>, PERSONAL_KEYS);
       localStorage.setItem('mt-group',JSON.stringify(band.name));localStorage.setItem('mt-members',JSON.stringify(mapped));localStorage.setItem('mt-active-member',JSON.stringify(session.user.id));
       setTeam({bandId:band.id,bandName:band.name,isAdmin:link.role==='OWNER'||link.role==='ADMIN',members:mapped});
     }catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить группу.');}
