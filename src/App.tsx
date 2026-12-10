@@ -138,6 +138,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
 
   useEffect(() => { localStorage.setItem('mt-group', JSON.stringify(group)); }, [group]);
   const lastCloudWrite = useRef(0);
+  const personalCloudWrite = useRef(0);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
       const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
@@ -150,7 +151,9 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   useEffect(() => {
     const timer = window.setTimeout(async () => {
       const data = { 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages };
-      const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      const updatedAt = new Date().toISOString();
+      personalCloudWrite.current = Date.parse(updatedAt);
+      const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
       if (error) console.error('MUSIC-TEAM personal cloud sync failed', error.message);
     }, 1000);
     return () => window.clearTimeout(timer);
@@ -167,7 +170,8 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_user_data', filter: 'user_id=eq.' + userId }, payload => {
         const remote = payload.new as Record<string, unknown>;
-        if (remote.user_id === userId) {
+        const remoteAt = Date.parse(String(remote.updated_at || ''));
+        if (remote.user_id === userId && remoteAt > personalCloudWrite.current + 1500) {
           const ok = window.confirm('Личные данные обновлены на другом устройстве. Загрузить изменения?');
           if (ok) { applyCloudData((remote.data || {}) as Record<string, unknown>, PERSONAL_KEYS); window.location.reload(); }
         }
