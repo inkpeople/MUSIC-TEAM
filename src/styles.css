@@ -459,3 +459,18 @@ body{
  .mt-ai-suggestions{flex-direction:column}
  .mt-ai-suggestions button{width:100%;text-align:left}
 }
+
+/* Email account and cloud sync */
+.mt-auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 80% 0%,#451214 0,transparent 38%),#090909;color:#f5f2f0}
+.mt-auth-card{width:min(100%,430px);padding:28px;background:linear-gradient(145deg,#1c1717,#111);border:1px solid #48292a;border-radius:16px;box-shadow:0 20px 70px #0008;display:flex;flex-direction:column;gap:12px}
+.mt-auth-card h1{font:600 30px Oswald;text-transform:uppercase;margin:16px 0 0}
+.mt-auth-card p{font-size:12px;line-height:1.6;color:#b8acac;margin:0 0 8px}
+.mt-auth-card label{font-size:10px;letter-spacing:1px;color:#ed565b;font-weight:800;margin-top:6px}
+.mt-auth-card input{width:100%;background:#0d0c0c;border:1px solid #443031;border-radius:8px;color:#fff;padding:13px;font-size:13px;outline:none}
+.mt-auth-card input:focus{border-color:#e52b32}
+.mt-auth-card .mt-red-button{align-self:stretch;margin-top:8px}
+.mt-auth-card .mt-link{padding:10px}
+.mt-auth-message{font-size:11px;line-height:1.6;color:#ffc1c3;background:#321719;border:1px solid #713034;border-radius:8px;padding:10px}
+.mt-auth-error{position:fixed;z-index:50;bottom:15px;left:15px;right:15px;background:#321719;border:1px solid #713034;border-radius:8px;padding:10px;color:#ffc1c3;font-size:11px}
+.mt-signout{border:1px solid #583033;background:#1a1112;color:#d9a5a7;border-radius:7px;padding:8px 10px;font-size:10px}
+@media(max-width:650px){.mt-auth-card{padding:22px}.mt-signout{padding:7px;font-size:9px}}
