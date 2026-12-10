@@ -242,9 +242,11 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     setAiError('');
     setAiSending(true);
     try {
+      const { data: authData, error: authError } = await supabase.auth.getSession();
+      if (authError || !authData.session?.access_token) throw new Error('Сессия истекла. Войди в аккаунт снова.');
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/music-team-chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
+        headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${authData.session.access_token}` },
         body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) }),
         signal: AbortSignal.timeout(60000),
       });
