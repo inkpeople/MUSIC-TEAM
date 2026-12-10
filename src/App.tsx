@@ -43,6 +43,7 @@ const tabIcons: Record<Tab, IconName> = {
 
 type Goal = { id: string; title: string; done: boolean };
 type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; source?: 'ai' | 'bot' };
+type TeamMessage = { id: string; band_id: string; sender_id: string; body: string; created_at: string };
 type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
 
 const tabs: Tab[] = ['Главная','Музыка','Библиотека','Сет-лист','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Аудиобанк','Задачи','Цели','Статистика','Участники','Кабинет','ИИ МУЗЫКАНТ'];
@@ -125,6 +126,10 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   const [aiDraft, setAiDraft] = useState('');
   const [aiSending, setAiSending] = useState(false);
   const [aiError, setAiError] = useState('');
+  const [chatMessages, setChatMessages] = useState<TeamMessage[]>([]);
+  const [chatDraft, setChatDraft] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  const [chatError, setChatError] = useState('');
   const activeMember = members.find(member => member.id === activeMemberId) ?? members[0];
   const personalNotes = notes.filter(note => !note.ownerId || note.ownerId === activeMember?.id);
   const personalTasks = memberTasks.filter(task => task.memberId === activeMember?.id);
@@ -163,6 +168,22 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [userId, notes, memberTasks, aiMessages]);
+  useEffect(() => {
+    let alive = true;
+    const loadMessages = async () => {
+      const { data, error } = await supabase.from('music_team_messages').select('id,band_id,sender_id,body,created_at').eq('band_id', bandId).order('created_at', { ascending: true }).limit(100);
+      if (!alive) return;
+      if (error) setChatError('Не удалось загрузить чат: ' + error.message);
+      else setChatMessages((data || []) as TeamMessage[]);
+    };
+    void loadMessages();
+    const channel = supabase.channel('music-team-chat-' + bandId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'music_team_messages', filter: 'band_id=eq.' + bandId }, payload => {
+        const message = payload.new as TeamMessage;
+        setChatMessages(prev => prev.some(item => item.id === message.id) ? prev : [...prev, message].slice(-100));
+      }).subscribe();
+    return () => { alive = false; void supabase.removeChannel(channel); };
+  }, [bandId]);
   useEffect(() => {
     const channel = supabase.channel('music-team-sync-' + bandId + '-' + userId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_band_data', filter: 'band_id=eq.' + bandId }, payload => {
@@ -231,6 +252,17 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     if (!eventTitle.trim() || !eventDate) { notify('Укажи название и дату репетиции'); return; }
     setRehearsals(prev => [...prev, { id: id(), title: eventTitle.trim(), date: eventDate, place: eventPlace.trim() }].sort((a,b) => a.date.localeCompare(b.date)));
     setEventTitle(''); setEventDate(''); setEventPlace('');
+  };
+  const sendChatMessage = async () => {
+    const body = chatDraft.trim();
+    if (!body || chatSending) return;
+    setChatSending(true);
+    setChatError('');
+    const { data, error } = await supabase.from('music_team_messages').insert({ band_id: bandId, sender_id: userId, body }).select('id,band_id,sender_id,body,created_at').single();
+    if (error) setChatError('Не удалось отправить сообщение: ' + error.message);
+    else if (data) setChatMessages(prev => prev.some(item => item.id === data.id) ? prev : [...prev, data as TeamMessage].slice(-100));
+    setChatDraft('');
+    setChatSending(false);
   };
   const sendAIMessage = async () => {
     const text = aiDraft.trim();
@@ -377,7 +409,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
         </div>
       </section>}
       {tab === 'Концерты' && <section className="mt-view"><div className="mt-section-title"><div><label>СЦЕНА И ВЫСТУПЛЕНИЯ</label><h2>Концерты</h2></div></div><div className="mt-panel"><p className="mt-empty">Здесь будут планы выступлений, сет-листы, площадки, расписание и архив концертных аудиозаписей.</p></div></section>}
-      {tab === 'Чат' && <section className="mt-view"><div className="mt-section-title"><div><label>ОБЩЕНИЕ КОЛЛЕКТИВА</label><h2>Чат группы</h2></div></div><div className="mt-panel"><p className="mt-empty">Групповой чат и обсуждения песен подключаются после настройки участников и серверной синхронизации.</p></div></section>}
+      {tab === 'Чат' && <section className="mt-view"><div className="mt-section-title"><div><label>ОБЩЕНИЕ КОЛЛЕКТИВА</label><h2>Чат группы</h2></div><span className="mt-local">{chatMessages.length} сообщений</span></div><div className="mt-panel"><div className="mt-items">{chatMessages.map(message=><article className="mt-item" key={message.id}><div><label>{members.find(member=>member.id===message.sender_id)?.name||'Участник'} · {dateLabel(message.created_at)}</label><p>{message.body}</p></div>{(message.sender_id===userId||isAdmin)&&<button onClick={async()=>{const {error}=await supabase.from('music_team_messages').delete().eq('id',message.id);if(error)setChatError('Не удалось удалить сообщение: '+error.message);else setChatMessages(prev=>prev.filter(item=>item.id!==message.id));}}>Удалить</button>}</article>)}</div>{!chatMessages.length&&<p className="mt-empty">Сообщений пока нет. Напиши первое сообщение группе.</p>}{chatError&&<p className="mt-error">{chatError}</p>}<div className="mt-inline-form"><input value={chatDraft} maxLength={4000} onChange={e=>setChatDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendChatMessage();}}} placeholder="Сообщение участникам группы…"/><button className="mt-red-button" disabled={chatSending||!chatDraft.trim()} onClick={()=>void sendChatMessage()}>{chatSending?'Отправка…':'Отправить'}</button></div><p className="mt-hint">История последних 100 сообщений синхронизируется у участников группы.</p></div></section>}
       {tab === 'Задачи' && <section className="mt-view"><div className="mt-section-title"><div><label>ЛИЧНЫЙ ПЛАН</label><h2>Задачи · {activeMember?.name}</h2></div><span className="mt-local">{personalTasks.filter(task=>task.done).length}/{personalTasks.length} выполнено</span></div><div className="mt-panel mt-inline-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addMemberTask()} placeholder="Например: выучить партию второго куплета"/><button className="mt-red-button" onClick={addMemberTask}>Добавить задачу</button></div><div className="mt-items">{personalTasks.map(task=><div className="mt-goal" key={task.id}><input type="checkbox" checked={task.done} onChange={()=>setMemberTasks(prev=>prev.map(item=>item.id===task.id?{...item,done:!item.done}:item))}/><span className={task.done?'done':''}>{task.title}</span><button onClick={()=>setMemberTasks(prev=>prev.filter(item=>item.id!==task.id))}>×</button></div>)}</div>{personalTasks.length===0&&<p className="mt-empty">Пока нет задач. Добавь личную музыкальную цель.</p>}</section>}
       {tab === 'Статистика' && <section className="mt-view"><div className="mt-section-title"><div><label>ДИНАМИКА КОЛЛЕКТИВА</label><h2>Статистика</h2></div></div><div className="mt-stats"><div><b>{rehearsals.length}</b><span>Репетиций запланировано</span></div><div><b>{ideas.length}</b><span>Идей сохранено</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div></section>}
       {tab === 'Участники' && <section className="mt-view"><div className="mt-section-title"><div><label>СОСТАВ КОЛЛЕКТИВА</label><h2>Участники группы</h2></div><span className="mt-local">{members.length} проф.</span></div><div className="mt-member-list">{members.map(member=><div key={member.id} className={'mt-member-card'+(member.id===userId?' active':'')}><span className="mt-member-avatar">{member.avatarUrl?<img src={member.avatarUrl} alt=""/>:member.name.slice(0,1).toUpperCase()}</span><span className="mt-member-meta"><b>{member.name}{member.id===userId?' · Вы':''}</b><small>{member.role} · {member.instrument || 'Инструмент не указан'}</small>{member.phone&&<small>{member.phone}</small>}</span></div>)}</div>{isAdmin&&<div className="mt-panel mt-form"><label>ПРИГЛАСИТЬ В ГРУППУ</label><p className="mt-hint">Укажи email или телефон участника. Приглашение действует 7 дней. Отправь созданную ссылку человеку.</p><input type="email" value={inviteEmail} onChange={e=>setInviteEmail(e.target.value)} placeholder="Email участника (необязательно)"/><input type="tel" value={invitePhone} onChange={e=>setInvitePhone(e.target.value)} placeholder="Телефон с кодом страны (необязательно)"/><select value={inviteRole} onChange={e=>setInviteRole(e.target.value)}><option>Участник</option><option>Вокалист</option><option>Гитарист</option><option>Бас-гитарист</option><option>Барабанщик</option><option>Клавишник</option><option>Менеджер</option></select><button className="mt-red-button" disabled={inviteBusy} onClick={()=>void sendInvitation()}>{inviteBusy?'Создаём…':'＋ Создать приглашение'}</button>{inviteLink&&<div className="mt-auth-message">Ссылка готова: <input readOnly value={inviteLink}/><button className="mt-link" onClick={()=>{void navigator.clipboard.writeText(inviteLink);notify('Ссылка скопирована');}}>Скопировать ссылку</button></div>}</div>}</section>}
