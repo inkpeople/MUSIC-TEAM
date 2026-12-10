@@ -467,32 +467,24 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   </div>;
 }
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
-  const [mode,setMode]=useState<'login'|'signup'>('login');
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
-  const [displayName,setDisplayName]=useState('');
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const redirectTo=window.location.origin+window.location.pathname+window.location.search;
   const submit=async()=>{
     setBusy(true);setMessage('');
     try{
-      if(!email.trim()||password.length<6)throw new Error('Укажи email и пароль не короче 6 символов.');
-      if(mode==='signup'){
-        const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:redirectTo,data:{display_name:displayName.trim()}}});
-        if(error)throw error;
-        if(data.session)onAuthenticated(data.session);else setMessage('Аккаунт создан. Подтверди email по ссылке из письма, затем войди.');
-      }else{
-        const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
-        if(error)throw error;if(data.session)onAuthenticated(data.session);
-      }
+      if(!email.trim()||!password)throw new Error('Укажи email и пароль.');
+      const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+      if(error)throw error;
+      if(data.session)onAuthenticated(data.session);
     }catch(e){setMessage(e instanceof Error?e.message:'Не удалось выполнить вход.');}
     finally{setBusy(false);}
   };
-  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Создать аккаунт'}</h1><p>Создай свой профиль или войди. Затем вступи в группу по приглашению либо создай собственную.</p>
-  {mode==='signup'&&<><label>ТВОЁ ИМЯ</label><input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Имя и фамилия"/></>}
-  <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
-  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Зарегистрироваться'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button>{mode==='login'&&<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Ссылка для восстановления отправлена на email.');}}>Забыли пароль?</button>}</div></div>;
+  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>Вход в аккаунт</h1><p>Войди в существующий аккаунт MUSIC-TEAM. Если тебя пригласили в группу, открой ссылку-приглашение после входа.</p>
+  <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Твой пароль" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
+  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':'Войти'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Если аккаунт существует, ссылка для восстановления будет отправлена на email.');}}>Забыли пароль?</button></div></div>;
 }
 function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const [loading,setLoading]=useState(true);
