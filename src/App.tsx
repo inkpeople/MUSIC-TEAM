@@ -403,7 +403,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЕДИНЫЙ АККАУНТ НА ВСЕХ УСТРОЙСТВАХ</small></div></div><h1>{mode === 'login' ? 'Вход в аккаунт' : 'Создать аккаунт'}</h1><p>Твои песни, заметки, репетиции и задачи будут доступны в VK, Android, iOS и Web.</p><label>Email</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>Пароль</label><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/><button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Зарегистрироваться'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button></div></div>;
 }
 export default function App() {
-  const rawPath = window.location.pathname.replace(/^\\/MUSIC-TEAM(?=\\/|$)/, '') || '/';
+  const rawPath = window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/, '') || '/';
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
   const [session, setSession] = useState<Session | null>(null);
   const [authReady, setAuthReady] = useState(false);
