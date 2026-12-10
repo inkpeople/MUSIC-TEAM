@@ -149,9 +149,9 @@ function MainApp() {
     setAiError('');
     setAiSending(true);
     try {
-      const response = await fetch('/api/chat', {
+      const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/music-team-chat`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
         body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) })
       });
       const data = await response.json().catch(() => ({}));
@@ -314,7 +314,7 @@ function MainApp() {
   </div>;
 }
 export default function App() {
-  const rawPath = window.location.pathname;
+  const rawPath = window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/, '') || '/';
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
   if (path === '/privacy') return <LegalPage kind="privacy" />;
   if (path === '/terms') return <LegalPage kind="terms" />;
