@@ -1,6 +1,13 @@
-# MUSIC TEAM
+# MUSIC-TEAM
 
-Закрытая музыкальная платформа для музыкальных коллективов. Клиентская часть — VK Mini App на React, TypeScript и VKUI.
+VK Mini App для музыкальных коллективов.
+
+## Стек
+
+- React + TypeScript + Vite + VKUI
+- GitHub Pages — публикация клиентского приложения
+- Supabase Edge Functions — серверный ИИ
+- Supabase Postgres / Auth / Storage — backend и синхронизация (следующий этап)
 
 ## Локальный запуск
 
@@ -16,12 +23,23 @@ npm run build
 npm run preview
 ```
 
-## Текущий этап
+## Публикация
 
-Стартовая основа интерфейса: навигация, обзор коллектива, репетиции, музыкальная библиотека, инструменты и раздел «ИИ МУЗЫКАНТ». Данные пока демонстрационные. Для реальных аккаунтов, синхронизации, закрытого хранилища и ИИ потребуется подключить backend и настроить секреты окружения.
+Каждый push в `main` запускает GitHub Actions workflow `.github/workflows/deploy-pages.yml`.
+Приложение публикуется по адресу:
 
-## Стек
+https://inkpeople.github.io/MUSIC-TEAM/
 
-- React + TypeScript + Vite
-- VKUI + VK Bridge
-- Адаптивный интерфейс для VK Mini Apps
+Для VK Mini App этот адрес указывается как URL приложения в настройках VK.
+
+## ИИ МУЗЫКАНТ
+
+Чат обращается к Supabase Edge Function:
+
+`https://jgzzdsittnzomedvsspj.supabase.co/functions/v1/music-team-chat`
+
+Ключ Supabase в клиенте — только публичный anon key. Секретные ключи и service-role key в frontend не добавлять.
+
+## Важно о текущем этапе
+
+Сейчас часть рабочих данных интерфейса сохраняется в `localStorage` браузера. Это означает, что данные пока не синхронизируются между устройствами и участниками. Подключение авторизации, таблиц Supabase, политик RLS и Storage — отдельный обязательный этап до полноценного командного использования.
