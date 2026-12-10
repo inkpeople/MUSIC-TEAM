@@ -501,7 +501,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
 }
 
 export default function App() {
-  const rawPath=window.location.pathname.replace(/^\\/MUSIC-TEAM(?=\\/|$)/,'')||'/';
+  const rawPath=window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/,'')||'/';
   const path=rawPath.length>1&&rawPath.endsWith('/')?rawPath.slice(0,-1):rawPath;
   const [session,setSession]=useState<Session|null>(null);
   const [authReady,setAuthReady]=useState(false);
