@@ -383,67 +383,138 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   </div>;
 }
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  const submit = async () => {
-    if (!email.trim() || password.length < 6) { setMessage('Укажи email и пароль не короче 6 символов.'); return; }
-    setBusy(true); setMessage('');
-    try {
-      if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
-        if (error) throw error;
-        if (data.session) onAuthenticated(data.session);
-        else setMessage('Аккаунт создан. Подтверди email по ссылке из письма, затем войди.');
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-        if (error) throw error;
-        if (data.session) onAuthenticated(data.session);
+  const [mode,setMode]=useState<'login'|'signup'>('login');
+  const [method,setMethod]=useState<'email'|'phone'>('email');
+  const [email,setEmail]=useState('');
+  const [phone,setPhone]=useState('');
+  const [password,setPassword]=useState('');
+  const [displayName,setDisplayName]=useState('');
+  const [otp,setOtp]=useState('');
+  const [otpSent,setOtpSent]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const redirectTo=window.location.origin+window.location.pathname+window.location.search;
+  const submit=async()=>{
+    setBusy(true);setMessage('');
+    try{
+      if(method==='email'){
+        if(!email.trim()||password.length<6)throw new Error('Укажи email и пароль не короче 6 символов.');
+        if(mode==='signup'){
+          const {data,error}=await supabase.auth.signUp({email:email.trim(),password,options:{emailRedirectTo:redirectTo,data:{display_name:displayName.trim()}}});
+          if(error)throw error;
+          if(data.session)onAuthenticated(data.session);else setMessage('Аккаунт создан. Подтверди email по ссылке из письма, затем войди.');
+        }else{
+          const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
+          if(error)throw error;if(data.session)onAuthenticated(data.session);
+        }
+      }else{
+        if(!/^\\+[1-9]\\d{7,14}$/.test(phone.trim()))throw new Error('Введи номер в международном формате, например +79991234567.');
+        if(!otpSent){
+          const {error}=await supabase.auth.signInWithOtp({phone:phone.trim(),options:{shouldCreateUser:mode==='signup',data:{display_name:displayName.trim()}}});
+          if(error)throw error;setOtpSent(true);setMessage('Код отправлен по SMS. Введи его ниже.');
+        }else{
+          const {data,error}=await supabase.auth.verifyOtp({phone:phone.trim(),token:otp.trim(),type:'sms'});
+          if(error)throw error;if(data.session)onAuthenticated(data.session);
+        }
       }
-    } catch (e) { setMessage(e instanceof Error ? e.message : 'Не удалось выполнить вход.'); }
-    finally { setBusy(false); }
+    }catch(e){setMessage(e instanceof Error?e.message:'Не удалось выполнить вход.');}
+    finally{setBusy(false);}
   };
-  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЕДИНЫЙ АККАУНТ НА ВСЕХ УСТРОЙСТВАХ</small></div></div><h1>{mode === 'login' ? 'Вход в аккаунт' : 'Создать аккаунт'}</h1><p>Твои песни, заметки, репетиции и задачи будут доступны в VK, Android, iOS и Web.</p><label>Email</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>Пароль</label><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/><button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Зарегистрироваться'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button></div></div>;
+  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Создать аккаунт'}</h1><p>Создай свой профиль или войди. Затем вступи в группу по приглашению либо создай собственную.</p><div className="mt-auth-switch"><button className={method==='email'?'active':''} onClick={()=>{setMethod('email');setMessage('');}}>Email</button><button className={method==='phone'?'active':''} onClick={()=>{setMethod('phone');setMessage('');}}>Телефон</button></div>
+  {mode==='signup'&&<><label>ТВОЁ ИМЯ</label><input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Имя и фамилия"/></>}
+  {method==='email'?<><label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/></>:<><label>ТЕЛЕФОН</label><input type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+79991234567"/>{otpSent&&<><label>КОД ИЗ SMS</label><input inputMode="numeric" value={otp} onChange={e=>setOtp(e.target.value)} placeholder="Код подтверждения"/></>}</>}
+  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':method==='phone'?(otpSent?'Подтвердить код':'Получить SMS-код'):(mode==='login'?'Войти':'Зарегистрироваться')}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setOtpSent(false);setOtp('');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button><p className="mt-hint">Вход по телефону требует подключённого SMS-провайдера в Supabase.</p></div></div>;
 }
-export default function App() {
-  const rawPath = window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/, '') || '/';
-  const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
-  const [session, setSession] = useState<Session | null>(null);
-  const [authReady, setAuthReady] = useState(false);
-  const [cloudReady, setCloudReady] = useState(false);
-  const [authError, setAuthError] = useState('');
-  useEffect(() => {
-    let alive = true;
-    supabase.auth.getSession().then(({ data, error }) => {
-      if (!alive) return;
-      if (error) setAuthError(error.message);
-      setSession(data.session);
-      setAuthReady(true);
-    });
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); });
-    return () => { alive = false; listener.subscription.unsubscribe(); };
-  }, []);
-  useEffect(() => {
-    if (!session) { setCloudReady(false); return; }
-    let alive = true;
-    (async () => {
-      const owner = localStorage.getItem('mt-cloud-owner');
-      if (owner && owner !== session.user.id) for (const key of CLOUD_KEYS) localStorage.removeItem(key);
-      const { data, error } = await supabase.from('music_team_user_data').select('data').eq('user_id', session.user.id).maybeSingle();
-      if (!alive) return;
-      if (error) { setAuthError('Не удалось загрузить облачные данные: ' + error.message); setCloudReady(true); return; }
-      if (data?.data) applyCloudData(data.data as Record<string, unknown>);
-      localStorage.setItem('mt-cloud-owner', session.user.id);
-      setCloudReady(true);
+
+type TeamMemberRow={user_id:string;role:string;display_role:string;instrument:string;created_at:string;profiles:{display_name:string;phone:string|null;avatar_url:string|null;bio:string}|{display_name:string;phone:string|null;avatar_url:string|null;bio:string}[]|null};
+function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
+  const [loading,setLoading]=useState(true);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState('');
+  const [profileName,setProfileName]=useState(session.user.user_metadata?.display_name||'');
+  const [bandName,setBandName]=useState('');
+  const [team,setTeam]=useState<{bandId:string;bandName:string;isAdmin:boolean;members:Member[]}|null>(null);
+  const [newBandName,setNewBandName]=useState('');
+  const [inviteNotice,setInviteNotice]=useState('');
+  const inviteToken=new URLSearchParams(window.location.search).get('invite');
+  const loadTeam=async()=>{
+    setLoading(true);setError('');
+    try{
+      const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle();
+      if(profileError)throw profileError;
+      if(profile?.display_name){setProfileName(profile.display_name);setBandName(profile.display_name);}
+      const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
+      if(linkError)throw linkError;
+      if(!links?.length){setTeam(null);setLoading(false);return;}
+      const link=links[0] as any;const band=Array.isArray(link.bands)?link.bands[0]:link.bands;
+      if(!band)throw new Error('Не удалось загрузить группу.');
+      const [{data:rows,error:membersError},{data:cloud,error:cloudError}]=await Promise.all([
+        supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio)').eq('band_id',band.id),
+        supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle()
+      ]);
+      if(membersError)throw membersError;if(cloudError)throw cloudError;
+      const mapped=(rows||[]).map((row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl:p?.avatar_url||undefined};});
+      if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>);
+      localStorage.setItem('mt-group',JSON.stringify(band.name));localStorage.setItem('mt-members',JSON.stringify(mapped));localStorage.setItem('mt-active-member',JSON.stringify(session.user.id));
+      setTeam({bandId:band.id,bandName:band.name,isAdmin:link.role==='OWNER'||link.role==='ADMIN',members:mapped});
+    }catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить группу.');}
+    finally{setLoading(false);}
+  };
+  useEffect(()=>{
+    let alive=true;
+    (async()=>{
+      if(inviteToken){
+        setBusy(true);
+        const {error}=await supabase.rpc('music_team_accept_invitation',{p_token:inviteToken});
+        if(!alive)return;
+        if(error)setError(error.message);
+        else{window.history.replaceState({},'',window.location.pathname);setInviteNotice('Ты вступил в группу.');}
+        setBusy(false);
+      }
+      if(alive)await loadTeam();
     })();
-    return () => { alive = false; };
-  }, [session?.user.id]);
-  if (path === '/privacy') return <LegalPage kind="privacy" />;
-  if (path === '/terms') return <LegalPage kind="terms" />;
-  if (!authReady) return <div className="mt-auth-screen">Загрузка аккаунта…</div>;
-  if (!session) return <><AuthScreen onAuthenticated={setSession}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
-  if (!cloudReady) return <div className="mt-auth-screen">Загружаем твои данные из облака…</div>;
-  return <><MainApp key={session.user.id} userId={session.user.id} onSignOut={()=>void supabase.auth.signOut()}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
+    return()=>{alive=false;};
+  },[session.user.id]);
+  const createBand=async()=>{
+    if(newBandName.trim().length<2){setError('Название группы должно содержать минимум 2 символа.');return;}
+    setBusy(true);setError('');
+    const {error}=await supabase.rpc('music_team_create_band',{p_name:newBandName.trim(),p_display_name:profileName.trim()||'Музыкант'});
+    if(error)setError(error.message);else await loadTeam();
+    setBusy(false);
+  };
+  const makeInvite=async(email:string,phone:string,role:string)=>{
+    if(!team)throw new Error('Группа не выбрана.');
+    const {data,error}=await supabase.rpc('music_team_create_invitation',{p_band_id:team.bandId,p_email:email.trim()||null,p_phone:phone.trim()||null,p_display_role:role});
+    if(error)throw error;
+    return window.location.origin+window.location.pathname+'?invite='+data;
+  };
+  const updateProfile=async(name:string,instrument:string,bio:string)=>{
+    const {error:profileError}=await supabase.from('profiles').update({display_name:name,instrument,bio}).eq('id',session.user.id);
+    if(profileError)throw profileError;
+    const {error:memberError}=await supabase.from('band_members').update({instrument}).eq('band_id',team?.bandId).eq('user_id',session.user.id);
+    if(memberError)throw memberError;
+    setTeam(prev=>prev?{...prev,members:prev.members.map(m=>m.id===session.user.id?{...m,name,instrument,bio}:m)}:prev);
+  };
+  if(loading||busy&&!team)return <div className="mt-auth-screen">Загружаем личный профиль и состав группы…</div>;
+  if(!team)return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>НАСТРОЙКА ЛИЧНОГО ПРОФИЛЯ</small></div></div><h1>Твой профиль</h1><label>ИМЯ И ФАМИЛИЯ</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Как тебя показывать участникам?"/><h2>Создать свою группу</h2><input value={newBandName} onChange={e=>setNewBandName(e.target.value)} placeholder="Название музыкальной группы"/><button className="mt-red-button" disabled={busy} onClick={()=>void createBand()}>{busy?'Создаём…':'Создать группу'}</button><div className="mt-auth-message">Если тебя пригласили, открой персональную ссылку-приглашение после входа в аккаунт. Она автоматически добавит тебя в нужную группу.</div>{inviteNotice&&<p>{inviteNotice}</p>}{error&&<div className="mt-auth-message">{error}</div>}<button className="mt-link" onClick={onSignOut}>Выйти из аккаунта</button></div></div>;
+  return <MainApp key={team.bandId} userId={session.user.id} bandId={team.bandId} bandName={team.bandName} initialMembers={team.members} isAdmin={team.isAdmin} onInvite={makeInvite} onProfileChange={updateProfile} onSignOut={onSignOut}/>;
+}
+
+export default function App() {
+  const rawPath=window.location.pathname.replace(/^\\/MUSIC-TEAM(?=\\/|$)/,'')||'/';
+  const path=rawPath.length>1&&rawPath.endsWith('/')?rawPath.slice(0,-1):rawPath;
+  const [session,setSession]=useState<Session|null>(null);
+  const [authReady,setAuthReady]=useState(false);
+  const [authError,setAuthError]=useState('');
+  useEffect(()=>{
+    let alive=true;
+    supabase.auth.getSession().then(({data,error})=>{if(!alive)return;if(error)setAuthError(error.message);setSession(data.session);setAuthReady(true);});
+    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
+    return()=>{alive=false;listener.subscription.unsubscribe();};
+  },[]);
+  if(path==='/privacy')return <LegalPage kind="privacy"/>;
+  if(path==='/terms')return <LegalPage kind="terms"/>;
+  if(!authReady)return <div className="mt-auth-screen">Загрузка аккаунта…</div>;
+  if(!session)return <><AuthScreen onAuthenticated={setSession}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
+  return <TeamGate session={session} onSignOut={()=>void supabase.auth.signOut()}/>;
 }
