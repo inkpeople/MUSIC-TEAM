@@ -34,10 +34,42 @@ const tabIcons: Record<Tab, IconName> = {
 };
 
 type Goal = { id: string; title: string; done: boolean };
-type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string };
+type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; source?: 'ai' | 'bot' };
 type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number};
 
 const tabs: Tab[] = ['Главная','Музыка','Библиотека','Сет-лист','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Аудиобанк','Задачи','Цели','Статистика','Участники','Кабинет','ИИ МУЗЫКАНТ'];
+function offlineMusicReply(question: string): string {
+  const q = question.toLowerCase();
+  if (/^(привет|здравствуй|добрый день|доброе утро|добрый вечер|хай|hello|hi)\\b/.test(q)) {
+    return "Привет! Я резервный музыкальный бот MUSIC-TEAM. Основной ИИ сейчас недоступен, поэтому отвечаю по встроенным музыкальным подсказкам. Могу помочь с ритмом, теорией, инструментами, аранжировкой и планом репетиции. С чего начнём?";
+  }
+  if (/ритм|метроном|тайминг|темп|bpm|чувств.*ритм/.test(q)) {
+    return "Попробуй упражнение на 10 минут:\\n1. Выставь метроном на 60 BPM и играй четверти 2 минуты.\\n2. Играй восьмые, считая «раз-и, два-и» ещё 2 минуты.\\n3. Оставь метроном только на 2-й и 4-й долях и держи пульс 3 минуты.\\n4. Запиши минуту игры и проверь, не ускоряешься ли.\\nНачни медленно и повышай темп на 3–5 BPM только после нескольких чистых повторов.";
+  }
+  if (/бас|бас-гитар|барабан|ударн|грув|ритм-секц/.test(q)) {
+    return "Чтобы бас и барабаны звучали плотнее:\\n1. Сначала отработайте только бочку и бас на одном ритмическом рисунке.\\n2. Зафиксируйте акценты и длительности нот, особенно паузы.\\n3. Малый барабан держите стабильно, не перегружая рисунок.\\n4. Репетируйте под метроном, затем сыграйте тот же фрагмент без него и запишите.\\nПолезно отдельно проверить, совпадают ли атаки баса с бочкой и не затягиваются ли ноты баса.";
+  }
+  if (/аккорд|гармони|тональност|лад|интервал|теори|ноты/.test(q)) {
+    return "Начни с основы: тональность задаёт набор звуков и ощущение музыкального центра, а аккорды строятся из ступеней гаммы. Для практики сыграй последовательность I–V–vi–IV в любой удобной мажорной тональности, затем перенеси её в другую тональность. Если напишешь тональность или названия аккордов, помогу разобрать их точнее.";
+  }
+  if (/песн|композиц|куплет|припев|бридж|структур|аранжиров|риф/.test(q)) {
+    return "Рабочий черновик структуры песни: вступление → куплет → припев → куплет → припев → бридж или инструментальная часть → финальный припев → концовка. Сначала придумай короткий главный мотив, затем сделай контраст между куплетом и припевом за счёт плотности, динамики или гармонии. Для точного плана нужны жанр и примерная длительность композиции.";
+  }
+  if (/гитар|строй|медиатор|перебор|баррэ|перкусс|клавиш|вокал/.test(q)) {
+    return "Для работы с инструментом полезен короткий цикл: 2 минуты разминки, 5 минут медленного упражнения под метроном, 5 минут применения упражнения в музыкальном фрагменте и 2 минуты записи результата. Не увеличивай скорость, пока движения не становятся ровными и расслабленными. Уточни инструмент и уровень — подскажу конкретное упражнение.";
+  }
+  if (/репетиц|занят|трениров|план на неделю|план занятий/.test(q)) {
+    return "Пример репетиции на 60 минут: 10 минут разминка и настройка; 15 минут сложные места по отдельности; 20 минут прогон песен без остановок; 10 минут работа над переходами и динамикой; 5 минут фиксация задач на следующую встречу. В конце запишите один общий прогон, чтобы сравнить результат на следующей репетиции.";
+  }
+  if (/сет-лист|концерт|выступлен|порядок песен/.test(q)) {
+    return "При сборке сет-листа чередуй энергичные и более спокойные композиции, не ставь подряд несколько песен с одинаковой динамикой и учитывай перестройку инструментов. Открой выступление уверенной и узнаваемой песней, а финал оставь для самого сильного номера. Проверь общую длительность и подготовь запасной трек.";
+  }
+  if (/запис|микрофон|сведен|звук|оборудован|интерфейс|монитор/.test(q)) {
+    return "Перед записью проверь уровни входа, отсутствие клиппинга, положение микрофона и шум в помещении. Сделай короткий тестовый дубль, прослушай его в наушниках и только потом записывай полный фрагмент. Не меняй сразу много параметров — корректируй по одному, чтобы понимать результат.";
+  }
+  return "Я резервный музыкальный бот MUSIC-TEAM. Сейчас ИИ-провайдеры недоступны, поэтому могу дать только встроенные практические подсказки, без генеративного анализа. Подскажи, что именно нужно: ритм и метроном, музыкальная теория, инструмент, бас и барабаны, сочинение песни, аранжировка, репетиция или подготовка к концерту?";
+}
+
 const read = <T,>(key: string, fallback: T): T => {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; }
   catch { return fallback; }
@@ -152,14 +184,18 @@ function MainApp() {
       const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/music-team-chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
-        body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) })
+        body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) }),
+        signal: AbortSignal.timeout(35000),
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Не удалось получить ответ ИИ. Попробуй ещё раз.');
+      if (!response.ok) throw new Error(data.error || 'Не удалось получить ответ ИИ.');
       if (typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('ИИ вернул пустой ответ.');
-      setAiMessages(prev => [...prev, { id: id(), role: 'assistant', content: data.reply, createdAt: new Date().toISOString() }]);
+      const source = data.provider === 'local-bot' ? 'bot' : 'ai';
+      setAiMessages(prev => [...prev, { id: id(), role: 'assistant', content: data.reply, createdAt: new Date().toISOString(), source }]);
     } catch (error) {
-      setAiError(error instanceof Error ? error.message : 'Ошибка соединения с ИИ.');
+      const fallback = offlineMusicReply(text);
+      setAiMessages(prev => [...prev, { id: id(), role: 'assistant', content: fallback, createdAt: new Date().toISOString(), source: 'bot' }]);
+      setAiError('ИИ временно недоступен. Ответил резервный бот — без внешних ИИ и платных запросов.');
     } finally {
       setAiSending(false);
     }
@@ -263,10 +299,10 @@ function MainApp() {
         <div className="mt-section-title"><div><label>ЦИФРОВОЙ УЧАСТНИК КОЛЛЕКТИВА</label><h2>ИИ МУЗЫКАНТ</h2></div><span className="mt-local">МУЗЫКАЛЬНЫЙ НАСТАВНИК</span></div>
         <div className="mt-ai-hero"><div className="mt-ai-orb"><MusicIcon name="brain" size={38}/></div><div><h3>Твой музыкальный наставник</h3><p>Помогает с теорией, практикой, ритмом, аранжировками, партиями и развитием группы. Задавай вопросы простым языком.</p></div></div>
         <div className="mt-ai-chat">
-          <div className="mt-ai-chat-head"><span className="mt-ai-status-dot"/> <div><b>ИИ МУЗЫКАНТ</b><small>Эксперт по музыке и работе группы</small></div><button type="button" onClick={()=>{setAiMessages([]);setAiError('');}}>Очистить чат</button></div>
+          <div className="mt-ai-chat-head"><span className="mt-ai-status-dot"/> <div><b>ИИ МУЗЫКАНТ</b><small>ИИ автоматически переключается на резервного бота при сбое</small></div><button type="button" onClick={()=>{setAiMessages([]);setAiError('');}}>Очистить чат</button></div>
           <div className="mt-ai-messages">
             {!aiMessages.length && <div className="mt-ai-welcome"><span>♫</span><b>С чего начнём?</b><p>Могу помочь разобрать музыкальную теорию, подобрать упражнения, улучшить ритм, подготовить сет-лист или придумать аранжировку.</p><div className="mt-ai-suggestions">{['Как улучшить чувство ритма?','Помоги придумать структуру рок-песни','Как басу и барабанам играть плотнее вместе?'].map(q=><button type="button" key={q} onClick={()=>setAiDraft(q)}>{q}</button>)}</div></div>}
-            {aiMessages.map(message=><article key={message.id} className={'mt-ai-message '+message.role}><span>{message.role==='user'?'ТЫ':'ИИ МУЗЫКАНТ'}</span><p>{message.content}</p></article>)}
+            {aiMessages.map(message=><article key={message.id} className={'mt-ai-message '+message.role}><span>{message.role==='user'?'ТЫ':message.source==='bot'?'РЕЗЕРВНЫЙ БОТ':'ИИ МУЗЫКАНТ'}</span><p>{message.content}</p></article>)}
             {aiSending&&<article className="mt-ai-message assistant"><span>ИИ МУЗЫКАНТ</span><p className="mt-ai-typing">Подбираю музыкальный ответ…</p></article>}
           </div>
           {aiError&&<p className="mt-ai-error">{aiError}</p>}
