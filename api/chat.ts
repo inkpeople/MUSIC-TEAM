@@ -73,9 +73,11 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     };
 
     if (!upstream.ok) {
-      const message = upstream.status === 401 || upstream.status === 403
-        ? "Не удалось авторизовать ИИ. Проверь подключение AI Gateway в Vercel."
-        : upstream.status === 429
+      const message = upstream.status === 401
+        ? "Не удалось авторизовать ИИ: AI Gateway отклонил токен доступа. Проверь OIDC и API-ключ в Vercel."
+        : upstream.status === 403
+          ? "AI Gateway вернул 403: для использования кредитов Vercel добавь платёжную карту в настройках AI Gateway."
+          : upstream.status === 429
           ? "Сейчас слишком много запросов к ИИ или исчерпан лимит. Попробуй немного позже."
           : result.error?.message || "Сервис ИИ временно недоступен.";
       return res.status(upstream.status >= 500 ? 502 : upstream.status).json({ error: message });
