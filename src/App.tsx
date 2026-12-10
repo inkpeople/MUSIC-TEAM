@@ -4,7 +4,6 @@ import LegalPage from './Legal';
 
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
 const CLOUD_KEYS = ['mt-group','mt-members','mt-active-member','mt-notes','mt-member-tasks','mt-ideas','mt-ai-chat','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items'];
-function collectLocalData() { const data: Record<string, unknown> = {}; for (const key of CLOUD_KEYS) { const raw = localStorage.getItem(key); if (raw !== null) { try { data[key] = JSON.parse(raw); } catch { data[key] = raw; } } } return data; }
 function applyCloudData(data: Record<string, unknown>) { for (const key of CLOUD_KEYS) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
 
 
