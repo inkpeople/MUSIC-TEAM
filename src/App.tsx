@@ -153,7 +153,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       setSyncStatus('Синхронизация…');
       const { error } = await supabase.from('music_team_band_data').upsert({ band_id: bandId, data, updated_by: userId, updated_at: updatedAt }, { onConflict: 'band_id' });
       if (error) { console.error('MUSIC-TEAM group cloud sync failed', error.message); setSyncStatus('Ошибка синхронизации группы'); }
-      else setSyncStatus('Данные группы синхронизированы');
+      else setSyncStatus(current => current.startsWith('Ошибка') ? current : 'Данные группы синхронизированы');
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems]);
@@ -164,7 +164,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       personalCloudWrite.current = Date.parse(updatedAt);
       const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
       if (error) { console.error('MUSIC-TEAM personal cloud sync failed', error.message); setSyncStatus('Ошибка синхронизации личных данных'); }
-      else setSyncStatus('Облако синхронизировано');
+      else setSyncStatus(current => current.startsWith('Ошибка') ? current : 'Облако синхронизировано');
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [userId, notes, memberTasks, aiMessages]);
@@ -502,7 +502,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Создать аккаунт'}</h1><p>Создай свой профиль или войди. Затем вступи в группу по приглашению либо создай собственную.</p><div className="mt-auth-switch"><button className={method==='email'?'active':''} onClick={()=>{setMethod('email');setMessage('');}}>Email</button><button className={method==='phone'?'active':''} onClick={()=>{setMethod('phone');setMessage('');}}>Телефон</button></div>
   {mode==='signup'&&<><label>ТВОЁ ИМЯ</label><input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Имя и фамилия"/></>}
   {method==='email'?<><label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/></>:<><label>ТЕЛЕФОН</label><input type="tel" autoComplete="tel" value={phone} onChange={e=>setPhone(e.target.value)} placeholder="+79991234567"/>{otpSent&&<><label>КОД ИЗ SMS</label><input inputMode="numeric" value={otp} onChange={e=>setOtp(e.target.value)} placeholder="Код подтверждения"/></>}</>}
-  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':method==='phone'?(otpSent?'Подтвердить код':'Получить SMS-код'):(mode==='login'?'Войти':'Зарегистрироваться')}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setOtpSent(false);setOtp('');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button><p className="mt-hint">Вход по телефону требует подключённого SMS-провайдера в Supabase.</p></div></div>;
+  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':method==='phone'?(otpSent?'Подтвердить код':'Получить SMS-код'):(mode==='login'?'Войти':'Зарегистрироваться')}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setOtpSent(false);setOtp('');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button>{method==='email'&&mode==='login'&&<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Ссылка для восстановления отправлена на email.');}}>Забыли пароль?</button>}<p className="mt-hint">Вход по телефону требует подключённого SMS-провайдера в Supabase.</p></div></div>;
 }
 
 function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
@@ -590,21 +590,40 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   return <MainApp key={team.bandId} userId={session.user.id} bandId={team.bandId} bandName={team.bandName} initialMembers={team.members} isAdmin={team.isAdmin} onInvite={makeInvite} onProfileChange={updateProfile} onSignOut={onSignOut}/>;
 }
 
+function PasswordRecoveryScreen({onDone}:{onDone:()=>void}){
+  const [password,setPassword]=useState('');
+  const [confirm,setConfirm]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [message,setMessage]=useState('');
+  const submit=async()=>{
+    if(password.length<8){setMessage('Пароль должен содержать не менее 8 символов.');return;}
+    if(password!==confirm){setMessage('Пароли не совпадают.');return;}
+    setBusy(true);setMessage('');
+    const {error}=await supabase.auth.updateUser({password});
+    setBusy(false);
+    if(error)setMessage('Не удалось изменить пароль: '+error.message);
+    else{setMessage('Пароль обновлён.');window.history.replaceState({},'',window.location.pathname);onDone();}
+  };
+  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ВОССТАНОВЛЕНИЕ ДОСТУПА</small></div></div><h1>Новый пароль</h1><label>НОВЫЙ ПАРОЛЬ</label><input type="password" autoComplete="new-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Не менее 8 символов"/><label>ПОВТОРИ ПАРОЛЬ</label><input type="password" autoComplete="new-password" value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Повтори новый пароль"/><button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Сохраняем…':'Сохранить пароль'}</button>{message&&<div className="mt-auth-message">{message}</div>}</div></div>;
+}
+
 export default function App() {
   const rawPath=window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/,'')||'/';
   const path=rawPath.length>1&&rawPath.endsWith('/')?rawPath.slice(0,-1):rawPath;
   const [session,setSession]=useState<Session|null>(null);
   const [authReady,setAuthReady]=useState(false);
   const [authError,setAuthError]=useState('');
+  const [passwordRecovery,setPasswordRecovery]=useState(false);
   useEffect(()=>{
     let alive=true;
     supabase.auth.getSession().then(({data,error})=>{if(!alive)return;if(error)setAuthError(error.message);setSession(data.session);setAuthReady(true);});
-    const {data:listener}=supabase.auth.onAuthStateChange((_event,next)=>setSession(next));
+    const {data:listener}=supabase.auth.onAuthStateChange((event,next)=>{setSession(next);if(event==='PASSWORD_RECOVERY')setPasswordRecovery(true);});
     return()=>{alive=false;listener.subscription.unsubscribe();};
   },[]);
   if(path==='/privacy')return <LegalPage kind="privacy"/>;
   if(path==='/terms')return <LegalPage kind="terms"/>;
   if(!authReady)return <div className="mt-auth-screen">Загрузка аккаунта…</div>;
   if(!session)return <><AuthScreen onAuthenticated={setSession}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
+  if(passwordRecovery)return <PasswordRecoveryScreen onDone={()=>setPasswordRecovery(false)}/>;
   return <TeamGate session={session} onSignOut={()=>void supabase.auth.signOut()}/>;
 }
