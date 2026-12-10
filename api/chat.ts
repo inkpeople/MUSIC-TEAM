@@ -1,7 +1,7 @@
 declare const process: { env: Record<string, string | undefined> };
 
 type ChatMessage = { role: "user" | "assistant"; content: string };
-type RequestLike = { method?: string; body?: unknown };
+type RequestLike = { method?: string; body?: unknown; headers?: Record<string, string | string[] | undefined> };
 type ResponseLike = {
   status: (code: number) => ResponseLike;
   json: (value: unknown) => void;
@@ -27,7 +27,8 @@ export default async function handler(req: RequestLike, res: ResponseLike) {
     return res.status(405).json({ error: "Метод не поддерживается." });
   }
 
-  const token = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+  const headerToken = req.headers?.["x-vercel-oidc-token"];
+  const token = process.env.AI_GATEWAY_API_KEY || (Array.isArray(headerToken) ? headerToken[0] : headerToken) || process.env.VERCEL_OIDC_TOKEN;
   if (!token) {
     return res.status(503).json({
       error: "ИИ пока не подключён: в Vercel нужно включить AI Gateway или добавить AI_GATEWAY_API_KEY в переменные окружения."
