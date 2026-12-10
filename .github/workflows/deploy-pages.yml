@@ -30,7 +30,7 @@ jobs:
         run: npm run build
         env:
           VITE_SUPABASE_URL: https://jgzzdsittnzomedvsspj.supabase.co
-          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_ANON_KEY: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Impnenpkc2l0dG56b21lZHZzc3BqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTEyOTMyMDAsImV4cCI6MjEwNjg2OTIwMH0.0mMI9RK9C1HlHVPI-0m2KjR0BpF5iKJvxs20ZlcljeE
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
