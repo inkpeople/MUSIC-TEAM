@@ -1,5 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { createClient, type Session } from '@supabase/supabase-js';
 import LegalPage from './Legal';
+
+const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+const CLOUD_KEYS = ['mt-group','mt-members','mt-active-member','mt-notes','mt-member-tasks','mt-ideas','mt-ai-chat','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items'];
+function collectLocalData() { const data: Record<string, unknown> = {}; for (const key of CLOUD_KEYS) { const raw = localStorage.getItem(key); if (raw !== null) { try { data[key] = JSON.parse(raw); } catch { data[key] = raw; } } } return data; }
+function applyCloudData(data: Record<string, unknown>) { for (const key of CLOUD_KEYS) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
+
 
 type Tab = 'Главная' | 'Музыка' | 'Библиотека' | 'Сет-лист' | 'Репетиции' | 'Концерты' | 'Чат' | 'Инструменты' | 'Дневник' | 'Банк идей' | 'Аудиобанк' | 'Задачи' | 'Цели' | 'Статистика' | 'Участники' | 'Кабинет' | 'ИИ МУЗЫКАНТ';
 type Note = { id: string; title: string; body: string; createdAt: string; ownerId?: string };
@@ -80,9 +87,9 @@ const dateLabel = (value: string) => {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 
-function MainApp() {
+function MainApp({ userId, onSignOut }: { userId: string; onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>('Главная');
-  const [group, setGroup] = useState('Моя группа');
+  const [group, setGroup] = useState(() => read('mt-group', 'Моя группа'));
   const [members, setMembers] = useState<Member[]>(() => { const saved = read<Member[]>('mt-members', []); return saved.length ? saved : [{ id: 'member-owner', name: 'Участник 1', role: 'Участник', instrument: '', bio: '', joinedAt: new Date().toISOString() }]; });
   const [activeMemberId, setActiveMemberId] = useState<string>(() => read('mt-active-member', 'member-owner'));
   const [notes, setNotes] = useState<Note[]>(() => read('mt-notes', []));
@@ -126,6 +133,27 @@ function MainApp() {
   const timerRef = useRef<number | null>(null);
   const beatRef = useRef(0);
 
+  useEffect(() => { localStorage.setItem('mt-group', JSON.stringify(group)); }, [group]);
+  const lastCloudWrite = useRef(0);
+  useEffect(() => {
+    const timer = window.setTimeout(async () => {
+      const data = { 'mt-group': group, 'mt-members': members, 'mt-active-member': activeMemberId, 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ideas': ideas, 'mt-ai-chat': aiMessages, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
+      const updatedAt = new Date().toISOString();
+      const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
+      if (!error) lastCloudWrite.current = Date.parse(updatedAt);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [userId, group, members, activeMemberId, notes, memberTasks, ideas, aiMessages, goals, rehearsals, songs, setlist, audioItems]);
+  useEffect(() => {
+    const channel = supabase.channel('music-team-sync-' + userId).on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'music_team_user_data', filter: 'user_id=eq.' + userId }, payload => {
+      const remoteAt = Date.parse(String(payload.new.updated_at || ''));
+      if (remoteAt > lastCloudWrite.current + 1500) {
+        const ok = window.confirm('В MUSIC-TEAM появились более новые данные с другого устройства. Обновить приложение и загрузить их?');
+        if (ok) { applyCloudData((payload.new.data || {}) as Record<string, unknown>); window.location.reload(); }
+      }
+    }).subscribe();
+    return () => { void supabase.removeChannel(channel); };
+  }, [userId]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('mt-active-member', JSON.stringify(activeMemberId)); }, [activeMemberId]);
   useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
@@ -266,7 +294,7 @@ function MainApp() {
   return <div className="mt-app">
     <header className="mt-header">
       <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
-      <button className="mt-group mt-profile-shortcut" onClick={() => setTab('Кабинет')}><span className="mt-avatar-small">{(activeMember?.name || 'М').slice(0,1).toUpperCase()}</span><span><b>{activeMember?.name || 'Профиль'}</b><small>{activeMember?.instrument || activeMember?.role || 'Личный кабинет'}</small></span><span className="mt-profile-chevron">⌄</span></button>
+      <button className="mt-group mt-profile-shortcut" onClick={() => setTab('Кабинет')}><span className="mt-avatar-small">{(activeMember?.name || 'М').slice(0,1).toUpperCase()}</span><span><b>{activeMember?.name || 'Профиль'}</b><small>{activeMember?.instrument || activeMember?.role || 'Личный кабинет'}</small></span><span className="mt-profile-chevron">⌄</span></button><button className="mt-signout" onClick={onSignOut}>Выйти</button>
     </header>
     <main className="mt-main">
       <div className="mt-hero"><div><div className="mt-kicker">ТВОЯ ГРУППА · ТВОЙ ЗВУК</div><h1>Создавайте музыку.<br/><em>Растите вместе.</em></h1><p>Репетиции, идеи, записи и развитие коллектива — в одном месте.</p></div><div className="mt-hero-art"><span>♫</span><i/><b/></div></div>
@@ -274,7 +302,7 @@ function MainApp() {
       <nav className="mt-tabs">{tabs.map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={16}/><span>{item}</span></button>)}</nav>
 
       {tab === 'Главная' && <section className="mt-view">
-        <div className="mt-section-title"><div><label>РАБОЧАЯ ПАНЕЛЬ</label><h2>Привет, {activeMember?.name || 'музыкант'}</h2></div><span className="mt-local">● Данные на устройстве</span></div>
+        <div className="mt-section-title"><div><label>РАБОЧАЯ ПАНЕЛЬ</label><h2>Привет, {activeMember?.name || 'музыкант'}</h2></div><span className="mt-local">● Облачная синхронизация включена</span></div>
         <div className="mt-stats"><div><b>{personalNotes.length}</b><span>Личных записей</span></div><div><b>{ideas.length}</b><span>Музыкальных идей</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div>
         <div className="mt-feature-grid">
           <button onClick={() => setTab('Дневник')}><span className="mt-tile-icon"><MusicIcon name="note" size={25}/></span><strong>ДНЕВНИК</strong><span>Сохраняй риффы, тексты и музыкальные мысли.</span><b>Открыть →</b></button>
@@ -343,16 +371,74 @@ function MainApp() {
         <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции прямо в браузере. Запись останется доступна на этом устройстве, пока страница открыта.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a></div>}</div>
       </section>}
 
-      <footer className="mt-footer">MUSIC-TEAM <span>·</span> Локальная версия · Данные сохраняются в этом браузере</footer>
+      <footer className="mt-footer">MUSIC-TEAM <span>·</span> Данные синхронизируются через облако Supabase</footer>
     </main>
     {toast&&<div className="mt-toast">{toast}</div>}
     <nav className="mt-bottom-nav">{(['Главная','Музыка','Репетиции','Инструменты','Кабинет','ИИ МУЗЫКАНТ'] as Tab[]).map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}><MusicIcon name={tabIcons[item]} size={21}/><small>{item}</small></button>)}</nav>
   </div>;
 }
+function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
+  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const submit = async () => {
+    if (!email.trim() || password.length < 6) { setMessage('Укажи email и пароль не короче 6 символов.'); return; }
+    setBusy(true); setMessage('');
+    try {
+      if (mode === 'signup') {
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        if (error) throw error;
+        if (data.session) onAuthenticated(data.session);
+        else setMessage('Аккаунт создан. Подтверди email по ссылке из письма, затем войди.');
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+        if (error) throw error;
+        if (data.session) onAuthenticated(data.session);
+      }
+    } catch (e) { setMessage(e instanceof Error ? e.message : 'Не удалось выполнить вход.'); }
+    finally { setBusy(false); }
+  };
+  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЕДИНЫЙ АККАУНТ НА ВСЕХ УСТРОЙСТВАХ</small></div></div><h1>{mode === 'login' ? 'Вход в аккаунт' : 'Создать аккаунт'}</h1><p>Твои песни, заметки, репетиции и задачи будут доступны в VK, Android, iOS и Web.</p><label>Email</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>Пароль</label><input type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Минимум 6 символов" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/><button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Зарегистрироваться'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button></div></div>;
+}
 export default function App() {
-  const rawPath = window.location.pathname.replace(/^\/MUSIC-TEAM(?=\/|$)/, '') || '/';
+  const rawPath = window.location.pathname.replace(/^\\/MUSIC-TEAM(?=\\/|$)/, '') || '/';
   const path = rawPath.length > 1 && rawPath.endsWith('/') ? rawPath.slice(0, -1) : rawPath;
+  const [session, setSession] = useState<Session | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [authError, setAuthError] = useState('');
+  useEffect(() => {
+    let alive = true;
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!alive) return;
+      if (error) setAuthError(error.message);
+      setSession(data.session);
+      setAuthReady(true);
+    });
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, next) => { setSession(next); });
+    return () => { alive = false; listener.subscription.unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    if (!session) { setCloudReady(false); return; }
+    let alive = true;
+    (async () => {
+      const owner = localStorage.getItem('mt-cloud-owner');
+      if (owner && owner !== session.user.id) for (const key of CLOUD_KEYS) localStorage.removeItem(key);
+      const { data, error } = await supabase.from('music_team_user_data').select('data').eq('user_id', session.user.id).maybeSingle();
+      if (!alive) return;
+      if (error) { setAuthError('Не удалось загрузить облачные данные: ' + error.message); setCloudReady(true); return; }
+      if (data?.data) applyCloudData(data.data as Record<string, unknown>);
+      localStorage.setItem('mt-cloud-owner', session.user.id);
+      setCloudReady(true);
+    })();
+    return () => { alive = false; };
+  }, [session?.user.id]);
   if (path === '/privacy') return <LegalPage kind="privacy" />;
   if (path === '/terms') return <LegalPage kind="terms" />;
-  return <MainApp />;
+  if (!authReady) return <div className="mt-auth-screen">Загрузка аккаунта…</div>;
+  if (!session) return <><AuthScreen onAuthenticated={setSession}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
+  if (!cloudReady) return <div className="mt-auth-screen">Загружаем твои данные из облака…</div>;
+  return <><MainApp key={session.user.id} userId={session.user.id} onSignOut={()=>void supabase.auth.signOut()}/>{authError&&<div className="mt-auth-error">{authError}</div>}</>;
 }
