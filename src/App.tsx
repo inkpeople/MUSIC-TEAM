@@ -139,8 +139,8 @@ function MainApp({ userId, onSignOut }: { userId: string; onSignOut: () => void 
     const timer = window.setTimeout(async () => {
       const data = { 'mt-group': group, 'mt-members': members, 'mt-active-member': activeMemberId, 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ideas': ideas, 'mt-ai-chat': aiMessages, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
       const updatedAt = new Date().toISOString();
-      const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
-      if (!error) lastCloudWrite.current = Date.parse(updatedAt);
+      lastCloudWrite.current = Date.parse(updatedAt);
+      await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [userId, group, members, activeMemberId, notes, memberTasks, ideas, aiMessages, goals, rehearsals, songs, setlist, audioItems]);
@@ -388,7 +388,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
     setBusy(true); setMessage('');
     try {
       if (mode === 'signup') {
-        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password });
+        const { data, error } = await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: window.location.origin + window.location.pathname } });
         if (error) throw error;
         if (data.session) onAuthenticated(data.session);
         else setMessage('Аккаунт создан. Подтверди email по ссылке из письма, затем войди.');
