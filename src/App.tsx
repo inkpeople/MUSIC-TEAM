@@ -89,7 +89,7 @@ const dateLabel = (value: string) => {
   return Number.isNaN(d.getTime()) ? value : d.toLocaleString('ru-RU', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
 };
 
-function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, onProfileChange, onSignOut }: { userId: string; bandId: string; bandName: string; initialMembers: Member[]; isAdmin: boolean; onInvite: (email: string, phone: string, role: string) => Promise<string>; onProfileChange: (name: string, instrument: string, bio: string) => Promise<void>; onSignOut: () => void }) {
+function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, onProfileChange, onSwitchBand, onSignOut }: { userId: string; bandId: string; bandName: string; initialMembers: Member[]; isAdmin: boolean; onInvite: (email: string, phone: string, role: string) => Promise<string>; onProfileChange: (name: string, instrument: string, bio: string) => Promise<void>; onSwitchBand: () => void; onSignOut: () => void }) {
   const [tab, setTab] = useState<Tab>('Главная');
   const [group, setGroup] = useState(bandName);
   const [members, setMembers] = useState<Member[]>(initialMembers);
@@ -455,7 +455,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
         <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции прямо в браузере. Запись останется доступна на этом устройстве, пока страница открыта.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a></div>}</div>
       </section>}
 
-      <footer className="mt-footer">MUSIC-TEAM <span>·</span> {syncStatus}</footer>
+      <footer className="mt-footer">MUSIC-TEAM <span>·</span> {syncStatus} <button className="mt-link" onClick={onSwitchBand}>Сменить группу</button></footer>
     </main>
     {toast&&<div className="mt-toast">{toast}</div>}
     <nav className="mt-bottom-nav">{(['Главная','Музыка','Репетиции','Инструменты','Кабинет','ИИ МУЗЫКАНТ'] as Tab[]).map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}><MusicIcon name={tabIcons[item]} size={21}/><small>{item}</small></button>)}</nav>
@@ -587,7 +587,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   if(loading||busy&&!team)return <div className="mt-auth-screen">Загружаем личный профиль и состав группы…</div>;
   if(!team && availableTeams.length>1) return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ВЫБОР МУЗЫКАЛЬНОЙ ГРУППЫ</small></div></div><h1>Выбери группу</h1><p>У аккаунта несколько групп. Выбери, в какую войти сейчас.</p>{availableTeams.map(item=><button key={item.id} className="mt-red-button" onClick={()=>void loadTeam(item.id)}>{item.name} · {item.role}</button>)}<button className="mt-link" onClick={onSignOut}>Выйти из аккаунта</button></div></div>;
   if(!team)return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>НАСТРОЙКА ЛИЧНОГО ПРОФИЛЯ</small></div></div><h1>Твой профиль</h1><label>ИМЯ И ФАМИЛИЯ</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Как тебя показывать участникам?"/><h2>Создать свою группу</h2><input value={newBandName} onChange={e=>setNewBandName(e.target.value)} placeholder="Название музыкальной группы"/><button className="mt-red-button" disabled={busy} onClick={()=>void createBand()}>{busy?'Создаём…':'Создать группу'}</button><div className="mt-auth-message">Если тебя пригласили, открой персональную ссылку-приглашение после входа в аккаунт. Она автоматически добавит тебя в нужную группу.</div>{inviteNotice&&<p>{inviteNotice}</p>}{error&&<div className="mt-auth-message">{error}</div>}<button className="mt-link" onClick={onSignOut}>Выйти из аккаунта</button></div></div>;
-  return <MainApp key={team.bandId} userId={session.user.id} bandId={team.bandId} bandName={team.bandName} initialMembers={team.members} isAdmin={team.isAdmin} onInvite={makeInvite} onProfileChange={updateProfile} onSignOut={onSignOut}/>;
+  return <MainApp key={team.bandId} userId={session.user.id} bandId={team.bandId} bandName={team.bandName} initialMembers={team.members} isAdmin={team.isAdmin} onInvite={makeInvite} onProfileChange={updateProfile} onSwitchBand={()=>{setTeam(null);void loadTeam("__choose__");}} onSignOut={onSignOut}/>;
 }
 
 function PasswordRecoveryScreen({onDone}:{onDone:()=>void}){
