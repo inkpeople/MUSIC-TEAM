@@ -231,6 +231,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     if (file.size > 5 * 1024 * 1024) { notify('Фото должно быть не больше 5 МБ'); return; }
     const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
     const path = userId + '/' + id() + '.' + ext;
+    const { data: previousProfile } = await supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
     const { error: uploadError } = await supabase.storage.from('music-team-avatars').upload(path, file, { contentType: file.type, upsert: false });
     if (uploadError) { notify('Не удалось загрузить фото: ' + uploadError.message); return; }
     const { error: profileError } = await supabase.from('profiles').update({ avatar_url: path }).eq('id', userId);
@@ -239,6 +240,8 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       notify('Не удалось сохранить фото профиля: ' + profileError.message);
       return;
     }
+    const oldPath = previousProfile?.avatar_url;
+    if (oldPath && !/^https?:\/\//i.test(oldPath) && oldPath !== path) await supabase.storage.from('music-team-avatars').remove([oldPath]);
     const { data: signed } = await supabase.storage.from('music-team-avatars').createSignedUrl(path, 3600);
     setMembers(prev => prev.map(member => member.id === userId ? { ...member, avatarUrl: signed?.signedUrl } : member));
     notify('Фото профиля обновлено');
@@ -277,8 +280,10 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     setChatError('');
     const { data, error } = await supabase.from('music_team_messages').insert({ band_id: bandId, sender_id: userId, body }).select('id,band_id,sender_id,body,created_at').single();
     if (error) setChatError('Не удалось отправить сообщение: ' + error.message);
-    else if (data) setChatMessages(prev => prev.some(item => item.id === data.id) ? prev : [...prev, data as TeamMessage].slice(-100));
-    setChatDraft('');
+    else if (data) {
+      setChatMessages(prev => prev.some(item => item.id === data.id) ? prev : [...prev, data as TeamMessage].slice(-100));
+      setChatDraft('');
+    }
     setChatSending(false);
   };
   const sendAIMessage = async () => {
