@@ -43,7 +43,7 @@ const tabIcons: Record<Tab, IconName> = {
 
 type Goal = { id: string; title: string; done: boolean };
 type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; source?: 'ai' | 'bot' };
-type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number};
+type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
 
 const tabs: Tab[] = ['Главная','Музыка','Библиотека','Сет-лист','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Аудиобанк','Задачи','Цели','Статистика','Участники','Кабинет','ИИ МУЗЫКАНТ'];
 function offlineMusicReply(question: string): string {
@@ -120,6 +120,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   const [recordUrl, setRecordUrl] = useState('');
   const [recordError, setRecordError] = useState('');
   const [toast, setToast] = useState('');
+  const [syncStatus, setSyncStatus] = useState('Подключение к облаку…');
   const [aiMessages, setAiMessages] = useState<AIChatMessage[]>(() => read('mt-ai-chat', []));
   const [aiDraft, setAiDraft] = useState('');
   const [aiSending, setAiSending] = useState(false);
@@ -144,7 +145,10 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
       const updatedAt = new Date().toISOString();
       lastCloudWrite.current = Date.parse(updatedAt);
-      await supabase.from('music_team_band_data').upsert({ band_id: bandId, data, updated_by: userId, updated_at: updatedAt }, { onConflict: 'band_id' });
+      setSyncStatus('Синхронизация…');
+      const { error } = await supabase.from('music_team_band_data').upsert({ band_id: bandId, data, updated_by: userId, updated_at: updatedAt }, { onConflict: 'band_id' });
+      if (error) { console.error('MUSIC-TEAM group cloud sync failed', error.message); setSyncStatus('Ошибка синхронизации группы'); }
+      else setSyncStatus('Данные группы синхронизированы');
     }, 1200);
     return () => window.clearTimeout(timer);
   }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems]);
@@ -154,7 +158,8 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
       const updatedAt = new Date().toISOString();
       personalCloudWrite.current = Date.parse(updatedAt);
       const { error } = await supabase.from('music_team_user_data').upsert({ user_id: userId, data, updated_at: updatedAt }, { onConflict: 'user_id' });
-      if (error) console.error('MUSIC-TEAM personal cloud sync failed', error.message);
+      if (error) { console.error('MUSIC-TEAM personal cloud sync failed', error.message); setSyncStatus('Ошибка синхронизации личных данных'); }
+      else setSyncStatus('Облако синхронизировано');
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [userId, notes, memberTasks, aiMessages]);
@@ -241,7 +246,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
         method: 'POST',
         headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_ANON_KEY, Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}` },
         body: JSON.stringify({ messages: next.slice(-16).map(({ role, content }) => ({ role, content })) }),
-        signal: AbortSignal.timeout(35000),
+        signal: AbortSignal.timeout(60000),
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Не удалось получить ответ ИИ.');
@@ -385,7 +390,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
 
       {tab === 'Библиотека' && <section className="mt-view"><div className="mt-section-title"><div><label>КАТАЛОГ КОМПОЗИЦИЙ</label><h2>Библиотека песен</h2></div><span className="mt-local">{songs.length} песен</span></div><div className="mt-panel mt-form"><label>НОВАЯ КОМПОЗИЦИЯ</label><input value={songTitle} onChange={e=>setSongTitle(e.target.value)} placeholder="Название песни *"/><input value={songArtist} onChange={e=>setSongArtist(e.target.value)} placeholder="Автор / источник"/><div className="mt-inline-form"><input value={songKey} onChange={e=>setSongKey(e.target.value)} placeholder="Тональность"/><input type="number" min="1" max="300" value={songBpm} onChange={e=>setSongBpm(e.target.value)} placeholder="BPM"/></div><input value={songStructure} onChange={e=>setSongStructure(e.target.value)} placeholder="Структура: интро · куплет · припев · соло"/><textarea value={songLyrics} onChange={e=>setSongLyrics(e.target.value)} placeholder="Текст песни / аккорды"/><textarea value={songNotes} onChange={e=>setSongNotes(e.target.value)} placeholder="Заметки по аранжировке и партиям"/><button className="mt-red-button" onClick={addSong}>＋ Добавить песню</button></div><div className="mt-items">{songs.map(song=><article className="mt-item" key={song.id}><div><label>{song.key||'Тональность не указана'} {song.bpm ? ' · '+song.bpm+' BPM' : ''}</label><h3>{song.title}</h3><p>{song.artist||'Автор не указан'}{song.structure?' · '+song.structure:''}</p>{song.lyrics&&<p>{song.lyrics}</p>}{song.notes&&<p>{song.notes}</p>}<div className="mt-song-progress"><span>Готовность: {song.progress}%</span><input type="range" min="0" max="100" value={song.progress} onChange={e=>setSongs(prev=>prev.map(x=>x.id===song.id?{...x,progress:Number(e.target.value)}:x))}/></div></div><div><button onClick={()=>setSetlist(prev=>prev.includes(song.id)?prev:[...prev,song.id])}>＋ В сет-лист</button><button onClick={()=>setSongs(prev=>prev.filter(x=>x.id!==song.id))}>Удалить</button></div></article>)}</div>{!songs.length&&<p className="mt-empty">Добавь первую композицию в каталог.</p>}</section>}
       {tab === 'Сет-лист' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРОГРАММА ВЫСТУПЛЕНИЯ</label><h2>Сет-лист</h2></div><span className="mt-local">{setlist.length} треков</span></div><div className="mt-panel"><p className="mt-hint">Добавляй композиции из библиотеки и расставляй их в порядке выступления.</p>{setlist.map((sid,index)=>{const song=songs.find(x=>x.id===sid);return song?<div className="mt-list-row" key={sid}><b>{index+1}. {song.title}</b><span>{song.bpm? song.bpm+' BPM':''} <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index>0)[a[index-1],a[index]]=[a[index],a[index-1]];return a;})}>↑</button> <button className="mt-link" onClick={()=>setSetlist(prev=>{const a=[...prev];if(index<a.length-1)[a[index+1],a[index]]=[a[index],a[index+1]];return a;})}>↓</button> <button className="mt-link" onClick={()=>setSetlist(prev=>prev.filter(x=>x!==sid))}>Убрать</button></span></div>:null;})}{!setlist.length&&<p className="mt-empty">Сет-лист пока пуст. Добавь песни из библиотеки.</p>}</div></section>}
-      {tab === 'Аудиобанк' && <section className="mt-view"><div className="mt-section-title"><div><label>ДЕМО И ЗАПИСИ</label><h2>Аудиобанк</h2></div><span className="mt-local">На этом устройстве</span></div><div className="mt-panel mt-form"><label>ДОБАВИТЬ АУДИОФАЙЛ</label><input type="file" accept="audio/*" onChange={e=>{const file=e.target.files?.[0];if(!file)return;setAudioItems(prev=>[{id:id(),name:file.name,kind:file.type||'audio',createdAt:new Date().toISOString(),size:file.size},...prev]);notify('Файл добавлен в список аудиобанка');e.currentTarget.value='';}}/><p className="mt-hint">Сейчас сохраняется список файлов. Для хранения самих аудиозаписей и доступа всех участников нужно облачное хранилище.</p></div><div className="mt-items">{audioItems.map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)} · {(item.size/1024/1024).toFixed(1)} МБ</label><h3>{item.name}</h3><p>{item.kind}</p></div><button onClick={()=>setAudioItems(prev=>prev.filter(x=>x.id!==item.id))}>Убрать</button></article>)}</div>{!audioItems.length&&<p className="mt-empty">Аудиобанк пока пуст.</p>}</section>}
+      {tab === 'Аудиобанк' && <section className="mt-view"><div className="mt-section-title"><div><label>ДЕМО И ЗАПИСИ</label><h2>Аудиобанк</h2></div><span className="mt-local">На этом устройстве</span></div><div className="mt-panel mt-form"><label>ДОБАВИТЬ АУДИОФАЙЛ</label><input type="file" accept="audio/*" onChange={async e=>{const input=e.currentTarget;const file=input.files?.[0];if(!file)return;if(file.size>50*1024*1024){notify("Файл больше лимита 50 МБ");input.value="";return;}const path=`${bandId}/${id()}-${file.name.replace(/[^\\w.\\-а-яА-ЯёЁ]/g,"_")}`;notify("Загружаю аудиофайл в облако…");const {error}=await supabase.storage.from("music-team-audio").upload(path,file,{contentType:file.type||"application/octet-stream",upsert:false});if(error){notify("Не удалось загрузить аудио: "+error.message);input.value="";return;}setAudioItems(prev=>[{id:id(),name:file.name,kind:file.type||"audio",createdAt:new Date().toISOString(),size:file.size,storagePath:path},...prev]);notify("Аудиофайл доступен участникам группы");input.value="";}}/><p className="mt-hint">Аудиофайлы хранятся в закрытом облачном хранилище. Доступ есть только у участников этой группы. Лимит одного файла — 50 МБ.</p></div><div className="mt-items">{audioItems.map(item=><article className="mt-item" key={item.id}><div><label>{dateLabel(item.createdAt)} · {(item.size/1024/1024).toFixed(1)} МБ</label><h3>{item.name}</h3><p>{item.kind}</p></div><div>{item.storagePath&&<button onClick={async()=>{const {data,error}=await supabase.storage.from("music-team-audio").createSignedUrl(item.storagePath!,3600);if(error||!data?.signedUrl){notify("Не удалось открыть аудио");return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}}>Слушать / скачать</button>}<button onClick={async()=>{if(item.storagePath){const {error}=await supabase.storage.from("music-team-audio").remove([item.storagePath]);if(error){notify("Не удалось удалить файл: "+error.message);return;}}setAudioItems(prev=>prev.filter(x=>x.id!==item.id));notify("Запись удалена");}}>Убрать</button></div></article>)}</div>{!audioItems.length&&<p className="mt-empty">Аудиобанк пока пуст.</p>}</section>}
 
       {tab === 'Инструменты' && <section className="mt-view"><div className="mt-section-title"><div><label>ПРАКТИКА И ЗАПИСЬ</label><h2>Инструменты музыканта</h2></div></div>
         <div className="mt-panel mt-metronome"><label>МЕТРОНОМ</label>
@@ -399,7 +404,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
         <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции прямо в браузере. Запись останется доступна на этом устройстве, пока страница открыта.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a></div>}</div>
       </section>}
 
-      <footer className="mt-footer">MUSIC-TEAM <span>·</span> Данные синхронизируются через облако Supabase</footer>
+      <footer className="mt-footer">MUSIC-TEAM <span>·</span> {syncStatus}</footer>
     </main>
     {toast&&<div className="mt-toast">{toast}</div>}
     <nav className="mt-bottom-nav">{(['Главная','Музыка','Репетиции','Инструменты','Кабинет','ИИ МУЗЫКАНТ'] as Tab[]).map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}><MusicIcon name={tabIcons[item]} size={21}/><small>{item}</small></button>)}</nav>
@@ -455,10 +460,12 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const [error,setError]=useState('');
   const [profileName,setProfileName]=useState(session.user.user_metadata?.display_name||'');
   const [team,setTeam]=useState<{bandId:string;bandName:string;isAdmin:boolean;members:Member[]}|null>(null);
+  const [availableTeams,setAvailableTeams]=useState<Array<{id:string;name:string;role:string}>>([]);
+  const [selectedBandId,setSelectedBandId]=useState('');
   const [newBandName,setNewBandName]=useState('');
   const [inviteNotice,setInviteNotice]=useState('');
   const inviteToken=new URLSearchParams(window.location.search).get('invite');
-  const loadTeam=async()=>{
+  const loadTeam=async(preferredBandId?:string)=>{
     setLoading(true);setError('');
     try{
       const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle();
@@ -466,8 +473,14 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       if(profile?.display_name){setProfileName(profile.display_name);}
       const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
       if(linkError)throw linkError;
-      if(!links?.length){setTeam(null);setLoading(false);return;}
-      const link=links[0] as any;const band=Array.isArray(link.bands)?link.bands[0]:link.bands;
+      if(!links?.length){setAvailableTeams([]);setTeam(null);setLoading(false);return;}
+      const normalized=(links as any[]).map(link=>{const band=Array.isArray(link.bands)?link.bands[0]:link.bands;return band?{link,band}:null;}).filter(Boolean) as Array<{link:any;band:any}>;
+      setAvailableTeams(normalized.map(x=>({id:x.band.id,name:x.band.name,role:x.link.display_role||x.link.role})));
+      const wanted=preferredBandId||selectedBandId;
+      const chosen=normalized.find(x=>x.band.id===wanted)||(normalized.length===1?normalized[0]:null);
+      if(!chosen){setTeam(null);setLoading(false);return;}
+      const link=chosen.link;const band=chosen.band;
+      setSelectedBandId(band.id);
       if(!band)throw new Error('Не удалось загрузить группу.');
       const [{data:rows,error:membersError},{data:cloud,error:cloudError}]=await Promise.all([
         supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio,instrument)').eq('band_id',band.id),
@@ -480,7 +493,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       const {data:personal,error:personalError}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
       if(personalError)throw personalError;
       if(personal?.data)applyCloudData(personal.data as Record<string,unknown>, PERSONAL_KEYS);
-      else if(cloud?.data && link.role==='OWNER')applyCloudData(cloud.data as Record<string,unknown>, PERSONAL_KEYS);
+      
       localStorage.setItem('mt-group',JSON.stringify(band.name));localStorage.setItem('mt-members',JSON.stringify(mapped));localStorage.setItem('mt-active-member',JSON.stringify(session.user.id));
       setTeam({bandId:band.id,bandName:band.name,isAdmin:link.role==='OWNER'||link.role==='ADMIN',members:mapped});
     }catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить группу.');}
@@ -521,6 +534,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
     setTeam(prev=>prev?{...prev,members:prev.members.map(m=>m.id===session.user.id?{...m,name,instrument,bio}:m)}:prev);
   };
   if(loading||busy&&!team)return <div className="mt-auth-screen">Загружаем личный профиль и состав группы…</div>;
+  if(!team && availableTeams.length>1) return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ВЫБОР МУЗЫКАЛЬНОЙ ГРУППЫ</small></div></div><h1>Выбери группу</h1><p>У аккаунта несколько групп. Выбери, в какую войти сейчас.</p>{availableTeams.map(item=><button key={item.id} className="mt-red-button" onClick={()=>void loadTeam(item.id)}>{item.name} · {item.role}</button>)}<button className="mt-link" onClick={onSignOut}>Выйти из аккаунта</button></div></div>;
   if(!team)return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>НАСТРОЙКА ЛИЧНОГО ПРОФИЛЯ</small></div></div><h1>Твой профиль</h1><label>ИМЯ И ФАМИЛИЯ</label><input value={profileName} onChange={e=>setProfileName(e.target.value)} placeholder="Как тебя показывать участникам?"/><h2>Создать свою группу</h2><input value={newBandName} onChange={e=>setNewBandName(e.target.value)} placeholder="Название музыкальной группы"/><button className="mt-red-button" disabled={busy} onClick={()=>void createBand()}>{busy?'Создаём…':'Создать группу'}</button><div className="mt-auth-message">Если тебя пригласили, открой персональную ссылку-приглашение после входа в аккаунт. Она автоматически добавит тебя в нужную группу.</div>{inviteNotice&&<p>{inviteNotice}</p>}{error&&<div className="mt-auth-message">{error}</div>}<button className="mt-link" onClick={onSignOut}>Выйти из аккаунта</button></div></div>;
   return <MainApp key={team.bandId} userId={session.user.id} bandId={team.bandId} bandName={team.bandName} initialMembers={team.members} isAdmin={team.isAdmin} onInvite={makeInvite} onProfileChange={updateProfile} onSignOut={onSignOut}/>;
 }
