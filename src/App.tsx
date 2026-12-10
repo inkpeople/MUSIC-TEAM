@@ -455,6 +455,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       if(membersError)throw membersError;if(cloudError)throw cloudError;
       const mapped=(rows||[]).map((row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl:p?.avatar_url||undefined};});
       if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>);
+      else if(link.role==='OWNER'){const {data:legacy}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();if(legacy?.data)applyCloudData(legacy.data as Record<string,unknown>);}
       localStorage.setItem('mt-group',JSON.stringify(band.name));localStorage.setItem('mt-members',JSON.stringify(mapped));localStorage.setItem('mt-active-member',JSON.stringify(session.user.id));
       setTeam({bandId:band.id,bandName:band.name,isAdmin:link.role==='OWNER'||link.role==='ADMIN',members:mapped});
     }catch(e){setError(e instanceof Error?e.message:'Не удалось загрузить группу.');}
@@ -463,15 +464,16 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   useEffect(()=>{
     let alive=true;
     (async()=>{
+      let inviteError='';
       if(inviteToken){
         setBusy(true);
         const {error}=await supabase.rpc('music_team_accept_invitation',{p_token:inviteToken});
         if(!alive)return;
-        if(error)setError(error.message);
+        if(error)inviteError=error.message;
         else{window.history.replaceState({},'',window.location.pathname);setInviteNotice('Ты вступил в группу.');}
         setBusy(false);
       }
-      if(alive)await loadTeam();
+      if(alive){await loadTeam();if(inviteError)setError(inviteError);}
     })();
     return()=>{alive=false;};
   },[session.user.id]);
