@@ -90,7 +90,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
   const [tab, setTab] = useState<Tab>('Главная');
   const [group, setGroup] = useState(bandName);
   const [members, setMembers] = useState<Member[]>(initialMembers);
-  const [activeMemberId, setActiveMemberId] = useState<string>(userId);
+  const activeMemberId = userId;
   const [notes, setNotes] = useState<Note[]>(() => read('mt-notes', []));
   const [memberTasks, setMemberTasks] = useState<MemberTask[]>(() => read('mt-member-tasks', []));
   const [inviteEmail, setInviteEmail] = useState('');
@@ -426,13 +426,11 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':method==='phone'?(otpSent?'Подтвердить код':'Получить SMS-код'):(mode==='login'?'Войти':'Зарегистрироваться')}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" onClick={()=>{setMode(mode==='login'?'signup':'login');setOtpSent(false);setOtp('');setMessage('');}}>{mode==='login'?'Нет аккаунта? Создать':'Уже есть аккаунт? Войти'}</button><p className="mt-hint">Вход по телефону требует подключённого SMS-провайдера в Supabase.</p></div></div>;
 }
 
-type TeamMemberRow={user_id:string;role:string;display_role:string;instrument:string;created_at:string;profiles:{display_name:string;phone:string|null;avatar_url:string|null;bio:string}|{display_name:string;phone:string|null;avatar_url:string|null;bio:string}[]|null};
 function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const [loading,setLoading]=useState(true);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   const [profileName,setProfileName]=useState(session.user.user_metadata?.display_name||'');
-  const [bandName,setBandName]=useState('');
   const [team,setTeam]=useState<{bandId:string;bandName:string;isAdmin:boolean;members:Member[]}|null>(null);
   const [newBandName,setNewBandName]=useState('');
   const [inviteNotice,setInviteNotice]=useState('');
@@ -442,7 +440,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
     try{
       const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle();
       if(profileError)throw profileError;
-      if(profile?.display_name){setProfileName(profile.display_name);setBandName(profile.display_name);}
+      if(profile?.display_name){setProfileName(profile.display_name);}
       const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
       if(linkError)throw linkError;
       if(!links?.length){setTeam(null);setLoading(false);return;}
