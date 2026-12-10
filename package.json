@@ -13,7 +13,8 @@
     "@vkontakte/vk-bridge": "^2.15.9",
     "@vkontakte/vkui": "^7.2.2",
     "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react-dom": "^18.3.1",
+    "@supabase/supabase-js": "^2.57.4"
   },
   "devDependencies": {
     "@types/react": "^18.3.12",
