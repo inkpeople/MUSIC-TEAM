@@ -329,6 +329,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     return () => { alive = false; void supabase.removeChannel(channel); };
   }, [bandId]);
   useEffect(() => {
+    let alive = true;
     const applyGroupSnapshot = (snapshot: Record<string, unknown>) => {
       const currentValues = groupValuesRef.current;
       const setters: Array<[string, (value: any) => void]> = [
