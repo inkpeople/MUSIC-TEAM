@@ -831,10 +831,27 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       // Refresh VK profile photos on every entry: external VK image URLs may expire.
       // A manually uploaded Storage avatar remains the preferred source.
       let refreshedAvatarUrl = profile?.avatar_url || metadataPhoto || '';
-      if (vkPhoto && (!profile?.avatar_url || /userapi\.com|vkuserphoto\.ru/i.test(profile.avatar_url))) {
-        const { error: vkPhotoError } = await supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id);
-        if (vkPhotoError) console.warn('MUSIC-TEAM VK avatar sync failed', vkPhotoError.message);
-        else refreshedAvatarUrl = vkPhoto;
+      if (vkPhoto && (!profile?.avatar_url || /^https?:\/\//i.test(profile.avatar_url))) {
+        // Copy VK's current photo into our own Storage bucket so an expiring VK CDN URL
+        // cannot make the avatar disappear after the next reload.
+        try {
+          const photoResponse = await fetch(vkPhoto, { cache: 'no-store' });
+          if (!photoResponse.ok) throw new Error('VK photo request failed: ' + photoResponse.status);
+          const photoBlob = await photoResponse.blob();
+          const photoType = photoBlob.type.startsWith('image/') ? photoBlob.type : 'image/jpeg';
+          const photoExt = photoType.includes('png') ? 'png' : photoType.includes('webp') ? 'webp' : 'jpg';
+          const photoPath = session.user.id + '/vk-profile.' + photoExt;
+          const { error: photoUploadError } = await supabase.storage.from('music-team-avatars').upload(photoPath, photoBlob, { contentType: photoType, upsert: true, cacheControl: '0' });
+          if (photoUploadError) throw photoUploadError;
+          const { error: photoProfileError } = await supabase.from('profiles').update({ avatar_url: photoPath }).eq('id', session.user.id);
+          if (photoProfileError) throw photoProfileError;
+          refreshedAvatarUrl = photoPath;
+        } catch (photoSyncError) {
+          console.warn('MUSIC-TEAM VK avatar copy failed; using current VK URL', photoSyncError);
+          const { error: vkPhotoError } = await supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id);
+          if (vkPhotoError) console.warn('MUSIC-TEAM VK avatar sync failed', vkPhotoError.message);
+          else refreshedAvatarUrl = vkPhoto;
+        }
       }
       if(profile?.display_name){setProfileName(profile.display_name);}
       const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
@@ -853,7 +870,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
         supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle()
       ]);
       if(membersError)throw membersError;if(cloudError)throw cloudError;
-      const mapped=await Promise.all((rows||[]).map(async(row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;let avatarUrl=(row.user_id===session.user.id?refreshedAvatarUrl:p?.avatar_url)||undefined;if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){avatarUrl=supabase.storage.from('music-team-avatars').getPublicUrl(avatarUrl).data.publicUrl;}return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl};}));
+      const mapped=await Promise.all((rows||[]).map(async(row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;let avatarUrl=(row.user_id===session.user.id?refreshedAvatarUrl:p?.avatar_url)||undefined;if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){avatarUrl=supabase.storage.from('music-team-avatars').getPublicUrl(avatarUrl).data.publicUrl+'?v='+Date.now();}return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl};}));
       clearLocalData([...CLOUD_KEYS, ...PERSONAL_KEYS]);
       if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>, CLOUD_KEYS);
       const {data:personal,error:personalError}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
