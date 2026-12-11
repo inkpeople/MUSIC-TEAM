@@ -588,3 +588,126 @@ body { width:100%; min-width:320px; overflow-x:hidden; }
   .mt-hero { min-height:145px; }
   .mt-view { padding-top:16px; }
 }
+
+
+/* Responsive device matrix: compact phones, tablets, desktop and TV */
+html { min-width: 320px; min-height: 100%; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body, #root { min-height: 100dvh; }
+img, video, canvas, svg { max-width: 100%; }
+input, textarea, select, button { max-width: 100%; }
+.mt-app { width: 100%; min-width: 0; overflow-x: clip; }
+.mt-main, .mt-header, .mt-view, .mt-panel, .mt-tabs, .mt-workspace { min-width: 0; }
+.mt-main { padding-left: 0; padding-right: 0; }
+.mt-tabs { scrollbar-width: thin; }
+.mt-tabs button { min-width: 0; }
+.mt-item > *, .mt-list-row > *, .mt-section-title > *, .mt-workspace > * { min-width: 0; }
+.mt-item p, .mt-list-row, .mt-panel { overflow-wrap: anywhere; }
+button, a, input, textarea, select { touch-action: manipulation; }
+:focus-visible { outline: 2px solid #ff6469; outline-offset: 3px; }
+
+/* Narrow phones: 320–359px */
+@media (max-width: 359px) {
+  .mt-header { gap: 6px; padding-left: 8px; padding-right: 8px; }
+  .mt-brand { min-width: 0; }
+  .mt-brand b { font-size: 11px; letter-spacing: .8px; }
+  .mt-logo { width: 30px; height: 30px; flex-basis: 30px; }
+  .mt-main { width: calc(100% - 16px); }
+  .mt-workspace { flex-wrap: wrap; }
+  .mt-group-input { width: 100%; max-width: 100%; }
+  .mt-tabs { gap: 4px; }
+  .mt-tabs button { flex: 0 0 auto; padding: 9px 10px; font-size: 10px; }
+  .mt-feature-grid { grid-template-columns: minmax(0,1fr); }
+  .mt-inline-form { flex-wrap: wrap; }
+  .mt-inline-form .mt-red-button { width: 100%; }
+  .mt-bottom-nav { overflow-x: auto; overscroll-behavior-x: contain; }
+  .mt-bottom-nav button { flex: 0 0 58px; }
+}
+
+/* Standard and large phones, including foldables in narrow mode */
+@media (min-width: 360px) and (max-width: 650px) {
+  .mt-header { padding-left: max(10px, env(safe-area-inset-left)); padding-right: max(10px, env(safe-area-inset-right)); }
+  .mt-main { width: calc(100% - 24px); }
+  .mt-workspace { flex-wrap: wrap; }
+  .mt-group-input { width: 100%; max-width: 100%; }
+  .mt-tabs { scroll-snap-type: x proximity; }
+  .mt-tabs button { scroll-snap-align: start; }
+  .mt-bottom-nav { padding-bottom: max(7px, env(safe-area-inset-bottom)); }
+  .mt-bottom-nav button { min-height: 48px; }
+  .mt-panel, .mt-item { overflow-wrap: anywhere; }
+  .mt-inline-form { flex-wrap: wrap; }
+  .mt-inline-form input { flex: 1 1 180px; }
+}
+
+/* Tablet portrait and small laptop touchscreens */
+@media (min-width: 651px) and (max-width: 1024px) {
+  .mt-main { width: calc(100% - 48px); }
+  .mt-header { padding-left: 24px; padding-right: 24px; }
+  .mt-tabs { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); }
+  .mt-tabs button { width: 100%; min-width: 0; flex: initial; white-space: normal; line-height: 1.25; }
+  .mt-feature-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .mt-stats { grid-template-columns: repeat(3, minmax(0,1fr)); }
+  .mt-hero { gap: 18px; }
+  .mt-hero-art { margin-right: 8px; }
+}
+
+/* Tablet landscape / laptop */
+@media (min-width: 1025px) and (max-width: 1439px) {
+  .mt-main { width: calc(100% - 72px); max-width: 1320px; }
+  .mt-tabs { display: flex; flex-wrap: wrap; }
+  .mt-tabs button { flex: 1 1 125px; }
+}
+
+/* Full HD and large monitors */
+@media (min-width: 1440px) and (max-width: 2399px) {
+  .mt-main { width: min( calc(100% - 112px), 1760px); max-width: 1760px; }
+  .mt-header { padding-left: max(56px, calc((100vw - 1760px)/2)); padding-right: max(56px, calc((100vw - 1760px)/2)); }
+  .mt-tabs button { min-height: 48px; }
+}
+
+/* 4K / TV / ultra-wide displays: readable from a distance, centered content */
+@media (min-width: 2400px) {
+  html { font-size: 18px; }
+  .mt-main { width: min( calc(100vw - 12vw), 2040px); max-width: 2040px; }
+  .mt-header {
+    height: 112px;
+    padding-left: max(6vw, calc((100vw - 2040px)/2));
+    padding-right: max(6vw, calc((100vw - 2040px)/2));
+  }
+  .mt-logo { width: 54px; height: 54px; flex-basis: 54px; font-size: 32px; }
+  .mt-brand b { font-size: 23px; }
+  .mt-brand small { font-size: 11px; }
+  .mt-hero { min-height: 440px; }
+  .mt-hero h1 { font-size: clamp(88px, 3.6vw, 112px); }
+  .mt-hero p { font-size: 19px; max-width: 900px; }
+  .mt-kicker, .mt-section-title label, .mt-workspace label, .mt-panel>label { font-size: 13px; }
+  .mt-tabs { gap: 12px; padding: 18px; }
+  .mt-tabs button { min-height: 60px; padding: 15px 20px; font-size: 16px; flex-basis: 170px; }
+  .mt-view { padding-top: 54px; padding-bottom: 64px; }
+  .mt-section-title h2 { font-size: 42px; }
+  .mt-feature-grid { gap: 22px; }
+  .mt-feature-grid button { min-height: 250px; padding: 30px; }
+  .mt-feature-grid strong { font-size: 19px; }
+  .mt-feature-grid span { font-size: 15px; }
+  .mt-panel { padding: 34px; }
+  .mt-item { padding: 22px 26px; }
+  .mt-item h3 { font-size: 19px; }
+  .mt-item p, .mt-list-row { font-size: 16px; }
+  .mt-red-button, .mt-stop-button { min-height: 54px; font-size: 15px; padding: 15px 24px; }
+  .mt-bottom-nav { display: none !important; }
+}
+
+/* TV remote / keyboard navigation and landscape short screens */
+@media (min-width: 1600px), (pointer: coarse) and (min-width: 651px) {
+  button, a, input, select { min-height: 44px; }
+  .mt-tabs button { min-height: 48px; }
+}
+@media (max-height: 600px) and (orientation: landscape) {
+  .mt-header { height: 62px; }
+  .mt-hero { min-height: 150px; padding-top: 14px; padding-bottom: 14px; }
+  .mt-hero-art { width: 110px; height: 110px; flex-basis: 110px; }
+  .mt-view { padding-top: 14px; padding-bottom: 20px; }
+  .mt-bottom-nav { padding-top: 4px; padding-bottom: max(4px, env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
