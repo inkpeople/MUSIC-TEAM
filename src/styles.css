@@ -907,3 +907,39 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .mt-logo::before{opacity:.5}
   .mt-logo::after{display:none}
 }
+
+
+/* Center the signed-in member chip between the brand and sign-out action */
+.mt-header {
+  display: grid !important;
+  grid-template-columns: minmax(0,1fr) auto minmax(0,1fr);
+  align-items: center;
+  gap: 16px;
+}
+.mt-header > .mt-brand { justify-self: start; }
+.mt-header > .mt-profile-shortcut { justify-self: center; }
+.mt-header > .mt-signout { justify-self: end; }
+.mt-profile-shortcut { min-width: 150px; justify-content: center; }
+.mt-member-avatar-wrap { position: relative; flex: 0 0 44px; width: 44px; height: 44px; }
+.mt-member-avatar-wrap .mt-member-avatar { width: 44px; height: 44px; }
+.mt-presence-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 12px;
+  height: 12px;
+  border: 2px solid #252735;
+  border-radius: 50%;
+  background: #777383;
+}
+.mt-presence-dot.online { background: #35d07f; box-shadow: 0 0 9px #35d07f99; }
+.mt-presence-label { display: flex; align-items: center; gap: 6px; }
+.mt-presence-mini { display: inline-block; width: 7px; height: 7px; flex: 0 0 7px; border-radius: 50%; background: #777383; }
+.mt-presence-mini.online { background: #35d07f; box-shadow: 0 0 7px #35d07f99; }
+@media (max-width: 650px) {
+  .mt-header { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .mt-header > .mt-brand { grid-column: 1; grid-row: 1; }
+  .mt-header > .mt-profile-shortcut { grid-column: 1 / -1; grid-row: 2; justify-self: center; }
+  .mt-header > .mt-signout { grid-column: 2; grid-row: 1; }
+  .mt-profile-shortcut { min-width: 160px; }
+}
