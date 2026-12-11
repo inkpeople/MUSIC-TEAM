@@ -1080,12 +1080,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   font:800 9px/1 Manrope,sans-serif;
 }
 .mt-notifications-popover {
-  position:absolute;
-  z-index:80;
-  top:calc(100% + 10px);
-  right:0;
-  width:min(350px,calc(100vw - 28px));
-  max-height:min(440px,70vh);
+  position:fixed;
+  z-index:9999;
+  top:76px;
+  right:max(12px,env(safe-area-inset-right));
+  width:min(350px,calc(100vw - 24px));
+  max-width:calc(100vw - 24px);
+  max-height:min(440px,calc(100dvh - 92px));
+  box-sizing:border-box;
+  overflow-x:hidden;
   overflow-y:auto;
   padding:14px;
   border:1px solid #625486;
@@ -1174,3 +1177,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .mt-nav-groups .mt-nav-group{min-width:0}
 .mt-bottom-nav{display:none!important}
 @media(max-width:650px){.mt-nav-groups{grid-template-columns:1fr;gap:10px}.mt-nav-groups .mt-nav-group-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mt-nav-groups .mt-nav-group-buttons button{min-width:0;white-space:normal}}
+
+@media(max-width:650px){
+  .mt-notifications-popover{
+    position:fixed!important;
+    top:64px!important;
+    right:max(10px,env(safe-area-inset-right))!important;
+    left:auto!important;
+    width:calc(100vw - 20px)!important;
+    max-width:calc(100vw - 20px)!important;
+    max-height:calc(100dvh - 78px)!important;
+    box-sizing:border-box!important;
+  }
+  .mt-notifications-heading{min-width:0;flex-wrap:wrap}
+  .mt-notifications-heading b{font-size:13px}
+  .mt-notification-item{min-width:0;overflow-wrap:anywhere}
+  .mt-notification-body{overflow-wrap:anywhere}
+}
