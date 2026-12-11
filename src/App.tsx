@@ -473,7 +473,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   const [message,setMessage]=useState('');
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const [confirmationPending,setConfirmationPending]=useState(false);
-  const redirectTo=window.location.origin+window.location.pathname+window.location.search;
+  const redirectTo=window.location.origin+window.location.pathname.replace(/\/?$/,'/');
   const submit=async()=>{
     setBusy(true);setMessage('');setConfirmationPending(false);
     try{
@@ -488,9 +488,14 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
           options:{emailRedirectTo:redirectTo}
         });
         if(error)throw error;
+        if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0){
+          setMode('login');
+          setConfirmationPending(false);
+          throw new Error('Аккаунт с этим email уже существует. Переключил форму на вход. Если пароль не подходит, нажми «Забыли пароль?» и восстанови доступ.');
+        }
         if(data.session){onAuthenticated(data.session);return;}
         setConfirmationPending(true);
-        setMessage('Письмо для подтверждения отправлено на '+normalizedEmail+'. Открой письмо и перейди по ссылке — после подтверждения вернись сюда и войди.');
+        setMessage('Запрос регистрации принят. Если письмо не пришло, проверь папку «Спам» и попробуй отправить подтверждение повторно.');
       }else{
         const {data,error}=await supabase.auth.signInWithPassword({email:normalizedEmail,password});
         if(error){
@@ -512,7 +517,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
     const {error}=await supabase.auth.resend({type:'signup',email:normalizedEmail,options:{emailRedirectTo:redirectTo}});
     setBusy(false);
     setConfirmationPending(true);
-    setMessage(error?'Не удалось отправить письмо: '+error.message:'Если для этого адреса есть неподтверждённый аккаунт, письмо отправлено. Проверь входящие и папку «Спам».');
+    setMessage(error?'Не удалось отправить письмо: '+error.message:'Запрос обработан. Если аккаунт ещё не подтверждён, письмо отправлено. Если аккаунт уже активирован — войди или восстанови пароль. Проверь также папку «Спам».');
   };
   return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Регистрация'}</h1><p>{mode==='login'?'Войди по email и паролю. Если тебя пригласили в группу, открой ссылку-приглашение после входа.':'Создай аккаунт. Мы отправим письмо — подтверди адрес, чтобы активировать доступ к MUSIC-TEAM.'}</p>
   <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='login'?'Твой пароль':'Не менее 8 символов'} onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
