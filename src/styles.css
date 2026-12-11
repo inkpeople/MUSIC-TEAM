@@ -1235,3 +1235,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .mt-create-group-inline>button:disabled{opacity:.5}
 .mt-create-group-inline small{grid-column:1/-1;color:#ff8c9a}
 .mt-create-group-inline .mt-create-group-cancel{grid-column:1/-1;border:0;background:transparent;color:#aaa;padding:7px}
+
+
+/* Compact form controls only; buttons and navigation retain their dimensions. */
+.mt-app input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+.mt-app select,
+.mt-app textarea {
+  min-height: 36px;
+  padding: 8px 10px;
+  font-size: 12px;
+}
+.mt-app textarea { min-height: 68px; }
+.mt-app .mt-ai-compose textarea { min-height: 42px; padding: 8px 10px; font-size: 12px; }
+.mt-app .mt-group-input { min-height: 36px; padding: 8px 10px; font-size: 12px; }
