@@ -123,6 +123,11 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const [bpm, setBpm] = useState(100);
   const [meter, setMeter] = useState('4/4');
   const [metronomeOn, setMetronomeOn] = useState(false);
+  const [tunerOn, setTunerOn] = useState(false);
+  const [tunerNote, setTunerNote] = useState('—');
+  const [tunerFrequency, setTunerFrequency] = useState(0);
+  const [tunerCents, setTunerCents] = useState(0);
+  const [tunerError, setTunerError] = useState('');
   const [currentBeat, setCurrentBeat] = useState(0);
   const [recording, setRecording] = useState(false);
   const [recordUrl, setRecordUrl] = useState('');
@@ -150,6 +155,9 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const audioRef = useRef<AudioContext | null>(null);
   const timerRef = useRef<number | null>(null);
   const beatRef = useRef(0);
+  const tunerStreamRef = useRef<MediaStream | null>(null);
+  const tunerContextRef = useRef<AudioContext | null>(null);
+  const tunerFrameRef = useRef<number | null>(null);
 
 
   useEffect(() => {
@@ -419,6 +427,69 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     return () => { if (timerRef.current !== null) window.clearInterval(timerRef.current); };
   }, [bpm, meter, metronomeOn]);
 
+  const stopTuner = () => {
+    if (tunerFrameRef.current !== null) cancelAnimationFrame(tunerFrameRef.current);
+    tunerFrameRef.current = null;
+    tunerStreamRef.current?.getTracks().forEach(track => track.stop());
+    tunerStreamRef.current = null;
+    void tunerContextRef.current?.close();
+    tunerContextRef.current = null;
+    setTunerOn(false);
+  };
+  const startTuner = async () => {
+    setTunerError('');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('Микрофон недоступен. Открой приложение по HTTPS и разреши доступ к микрофону.');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+      const context = new AudioContext();
+      await context.resume();
+      const source = context.createMediaStreamSource(stream);
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 8192;
+      analyser.smoothingTimeConstant = 0.15;
+      source.connect(analyser);
+      const buffer = new Float32Array(analyser.fftSize);
+      tunerStreamRef.current = stream;
+      tunerContextRef.current = context;
+      setTunerOn(true);
+      const noteNames = ['До','До♯','Ре','Ре♯','Ми','Фа','Фа♯','Соль','Соль♯','Ля','Ля♯','Си'];
+      const update = () => {
+        analyser.getFloatTimeDomainData(buffer);
+        let rms = 0;
+        for (let i=0;i<buffer.length;i++) rms += buffer[i]*buffer[i];
+        rms = Math.sqrt(rms/buffer.length);
+        if (rms > 0.008) {
+          let bestLag = 0, bestCorrelation = 0;
+          const minLag = Math.floor(context.sampleRate/1000);
+          const maxLag = Math.min(Math.floor(context.sampleRate/45), buffer.length/2);
+          for (let lag=minLag;lag<=maxLag;lag++) {
+            let correlation = 0;
+            for (let i=0;i<buffer.length-lag;i+=2) correlation += buffer[i]*buffer[i+lag];
+            correlation /= (buffer.length-lag)/2;
+            if (correlation > bestCorrelation) { bestCorrelation=correlation; bestLag=lag; }
+          }
+          if (bestLag && bestCorrelation > 0.01) {
+            const frequency = context.sampleRate/bestLag;
+            const midi = Math.round(69+12*Math.log2(frequency/440));
+            const target = 440*Math.pow(2,(midi-69)/12);
+            setTunerNote(noteNames[((midi%12)+12)%12] + (Math.floor(midi/12)-1));
+            setTunerFrequency(frequency);
+            setTunerCents(Math.round(1200*Math.log2(frequency/target)));
+          }
+        }
+        tunerFrameRef.current = requestAnimationFrame(update);
+      };
+      update();
+    } catch (error) {
+      stopTuner();
+      setTunerError(error instanceof Error ? error.message : 'Не удалось запустить тюнер');
+    }
+  };
+  useEffect(() => () => {
+    if (tunerFrameRef.current !== null) cancelAnimationFrame(tunerFrameRef.current);
+    tunerStreamRef.current?.getTracks().forEach(track => track.stop());
+    void tunerContextRef.current?.close();
+  }, []);
   const startRecording = async () => {
     setRecordError('');
     try {
@@ -568,6 +639,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
           <p className="mt-hint">{meter==='free'?'Ровный пульс без акцентов и границ такта.':`Размер ${meter}: сильный акцент на первой доле. Длительность доли зависит от знаменателя.`}</p>
           <button className="mt-red-button" onClick={()=>metronomeOn?stopMetronome():void startMetronome()}>{metronomeOn?'Остановить':'Запустить метроном'}</button>
         </div>
+        <div className="mt-panel mt-metronome"><label>ТЮНЕР</label><p className="mt-hint">Настрой инструмент по микрофону. Играй по одной открытой струне или ноте, без фоновой музыки.</p><div className="mt-bpm"><strong>{tunerNote}<small>{tunerFrequency ? tunerFrequency.toFixed(1)+' Hz' : 'Ожидание звука'}</small></strong></div>{tunerOn&&<p className="mt-hint">{tunerCents===0?'Нота настроена':tunerCents>0?'Выше на '+tunerCents+' центов':'Ниже на '+Math.abs(tunerCents)+' центов'}</p>}<div className="mt-beat-lights"><i className={tunerOn&&Math.abs(tunerCents)<=5?'on':''}/><i className={tunerOn&&tunerCents < -5?'on':''}/><i className={tunerOn&&tunerCents > 5?'on':''}/></div><button className="mt-red-button" onClick={()=>tunerOn?stopTuner():void startTuner()}>{tunerOn?'Остановить тюнер':'Включить тюнер'}</button>{tunerError&&<p className="mt-error">{tunerError}</p>}</div>
         <div className="mt-panel mt-form"><label>ЗАПИСЬ С МИКРОФОНА</label><p className="mt-hint">Запиши фрагмент репетиции, прослушай его и сохрани в общий аудиобанк — запись будет доступна участникам группы с любого устройства.</p><button className={recording?'mt-stop-button':'mt-red-button'} onClick={()=>recording?stopRecording():void startRecording()}>{recording?'■ Остановить запись':'● Начать запись'}</button>{recordError&&<p className="mt-error">{recordError}</p>}{recordUrl&&<div className="mt-playback"><audio controls src={recordUrl}/><a href={recordUrl} download="music-team-demo.webm">Скачать аудио</a><button className="mt-red-button" disabled={savingRecording} onClick={()=>void saveRecordingToCloud()}>{savingRecording?'Сохраняю в облако…':'Сохранить в аудиобанк группы'}</button></div>}</div>
       </section>}
 
