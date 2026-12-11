@@ -461,7 +461,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
         if (rms > 0.008) {
           let bestLag = 0, bestCorrelation = 0;
           const minLag = Math.floor(context.sampleRate/1000);
-          const maxLag = Math.min(Math.floor(context.sampleRate/45), buffer.length/2);
+          const maxLag = Math.min(Math.floor(context.sampleRate/30), buffer.length/2);
           for (let lag=minLag;lag<=maxLag;lag++) {
             let correlation = 0;
             for (let i=0;i<buffer.length-lag;i+=2) correlation += buffer[i]*buffer[i+lag];
