@@ -3,7 +3,7 @@ import { createClient, type Session } from '@supabase/supabase-js';
 import LegalPage from './Legal';
 
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
-const CLOUD_KEYS = ['mt-group','mt-ideas','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items'];
+const CLOUD_KEYS = ['mt-group','mt-ideas','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items','mt-concerts'];
 const PERSONAL_KEYS = ['mt-notes','mt-member-tasks','mt-ai-chat'];
 function applyCloudData(data: Record<string, unknown>, keys: string[] = CLOUD_KEYS) { for (const key of keys) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
 function clearLocalData(keys: string[]) { for (const key of keys) localStorage.removeItem(key); }
@@ -44,7 +44,7 @@ const tabIcons: Record<Tab, IconName> = {
 type Goal = { id: string; title: string; done: boolean };
 type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; source?: 'ai' | 'bot' };
 type TeamMessage = { id: string; band_id: string; sender_id: string; body: string; created_at: string };
-type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
+type Rehearsal = { id: string; title: string; date: string; place: string }; type Concert = { id: string; title: string; date: string; place: string; details: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
 
 function offlineMusicReply(question: string): string {
   const q = question.toLowerCase();
@@ -112,6 +112,11 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const [eventTitle, setEventTitle] = useState('');
   const [eventDate, setEventDate] = useState('');
   const [eventPlace, setEventPlace] = useState('');
+  const [concertTitle, setConcertTitle] = useState('');
+  const [concertDate, setConcertDate] = useState('');
+  const [concertPlace, setConcertPlace] = useState('');
+  const [concertDetails, setConcertDetails] = useState('');
+  const [concerts, setConcerts] = useState<Concert[]>(() => read('mt-concerts', []));
   const [calendarMonth,setCalendarMonth]=useState(()=>new Date(new Date().getFullYear(),new Date().getMonth(),1));
   const [selectedCalendarDate,setSelectedCalendarDate]=useState(()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;});
   const [bpm, setBpm] = useState(100);
@@ -174,7 +179,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const personalCloudWrite = useRef(0);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
-      const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems };
+      const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems, 'mt-concerts': concerts };
       const updatedAt = new Date().toISOString();
       lastCloudWrite.current = Date.parse(updatedAt);
       setSyncStatus('Синхронизация…');
@@ -183,7 +188,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       else setSyncStatus(current => current.startsWith('Ошибка') ? current : 'Данные группы синхронизированы');
     }, 1200);
     return () => window.clearTimeout(timer);
-  }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems]);
+  }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems, concerts]);
   useEffect(() => {
     const timer = window.setTimeout(async () => {
       const data = { 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages };
@@ -299,6 +304,12 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     if (!eventTitle.trim() || !eventDate) { notify('Укажи название и дату репетиции'); return; }
     setRehearsals(prev => [...prev, { id: id(), title: eventTitle.trim(), date: eventDate, place: eventPlace.trim() }].sort((a,b) => a.date.localeCompare(b.date)));
     setEventTitle(''); setEventDate(''); setEventPlace('');
+  };
+  const addConcert = () => {
+    if (!concertTitle.trim() || !concertDate) { notify('Укажи название концерта и дату/время'); return; }
+    setConcerts(prev => [...prev, { id: id(), title: concertTitle.trim(), date: concertDate, place: concertPlace.trim(), details: concertDetails.trim() }].sort((a,b) => a.date.localeCompare(b.date)));
+    setConcertTitle(''); setConcertDate(''); setConcertPlace(''); setConcertDetails('');
+    notify('Концерт добавлен в расписание группы');
   };
   const sendChatMessage = async () => {
     const body = chatDraft.trim();
@@ -489,7 +500,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
           <p className="mt-ai-footnote">История чата сохраняется в этом браузере. Не отправляй личные и конфиденциальные данные.</p>
         </div>
       </section>}
-      {tab === 'Концерты' && <section className="mt-view"><div className="mt-section-title"><div><label>СЦЕНА И ВЫСТУПЛЕНИЯ</label><h2>Концерты</h2></div></div><div className="mt-panel"><p className="mt-empty">Здесь будут планы выступлений, сет-листы, площадки, расписание и архив концертных аудиозаписей.</p></div></section>}
+      {tab === 'Концерты' && <section className="mt-view"><div className="mt-section-title"><div><label>СЦЕНА И ВЫСТУПЛЕНИЯ</label><h2>Концерты</h2></div><span className="mt-local">{concerts.length} запланировано</span></div><div className="mt-panel mt-form"><label>＋ ДОБАВИТЬ КОНЦЕРТ</label><p className="mt-hint">Заполни название, дату и место выступления. После сохранения концерт появится в общем списке группы и станет доступен её участникам.</p><input aria-label="Название концерта" value={concertTitle} onChange={e=>setConcertTitle(e.target.value)} placeholder="Название концерта или мероприятия *"/><input aria-label="Дата и время концерта" type="datetime-local" value={concertDate} onChange={e=>setConcertDate(e.target.value)}/><input aria-label="Площадка концерта" value={concertPlace} onChange={e=>setConcertPlace(e.target.value)} placeholder="Площадка / адрес (например, клуб, город)"/><textarea aria-label="Дополнительная информация о концерте" value={concertDetails} onChange={e=>setConcertDetails(e.target.value)} placeholder="Дополнительно: время сбора, контакты организатора, технические детали…"/><button className="mt-red-button" type="button" onClick={addConcert}>＋ Сохранить концерт</button><p className="mt-hint">* Название и дата обязательны. Данные синхронизируются между участниками этой группы.</p></div><div className="mt-panel"><div className="mt-section-title"><div><label>АФИША ГРУППЫ</label><h2>Запланированные выступления</h2></div></div>{concerts.length? <div className="mt-items">{concerts.map(concert=><article className="mt-item mt-concert-card" key={concert.id}><div><label>{dateLabel(concert.date)}</label><h3>{concert.title}</h3><p>{concert.place||'Площадка пока не указана'}</p>{concert.details&&<p>{concert.details}</p>}</div><button type="button" onClick={()=>setConcerts(prev=>prev.filter(item=>item.id!==concert.id))}>Удалить</button></article>)}</div>:<p className="mt-empty">Концертов пока нет. Чтобы добавить первое выступление, заполни форму выше и нажми «Сохранить концерт».</p>}</div></section>}
       {tab === 'Чат' && <section className="mt-view"><div className="mt-section-title"><div><label>ОБЩЕНИЕ КОЛЛЕКТИВА</label><h2>Чат группы</h2></div><span className="mt-local">{chatMessages.length} сообщений</span></div><div className="mt-panel"><div className="mt-items">{chatMessages.map(message=><article className="mt-item" key={message.id}><div><label>{members.find(member=>member.id===message.sender_id)?.name||'Участник'} · {dateLabel(message.created_at)}</label><p>{message.body}</p></div>{(message.sender_id===userId||isAdmin)&&<button onClick={async()=>{const {error}=await supabase.from('music_team_messages').delete().eq('id',message.id);if(error)setChatError('Не удалось удалить сообщение: '+error.message);else setChatMessages(prev=>prev.filter(item=>item.id!==message.id));}}>Удалить</button>}</article>)}</div>{!chatMessages.length&&<p className="mt-empty">Сообщений пока нет. Напиши первое сообщение группе.</p>}{chatError&&<p className="mt-error">{chatError}</p>}<div className="mt-inline-form"><input value={chatDraft} maxLength={4000} onChange={e=>setChatDraft(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();void sendChatMessage();}}} placeholder="Сообщение участникам группы…"/><button className="mt-red-button" disabled={chatSending||!chatDraft.trim()} onClick={()=>void sendChatMessage()}>{chatSending?'Отправка…':'Отправить'}</button></div><p className="mt-hint">История последних 100 сообщений синхронизируется у участников группы.</p></div></section>}
       {tab === 'Задачи' && <section className="mt-view"><div className="mt-section-title"><div><label>ЛИЧНЫЙ ПЛАН</label><h2>Задачи · {activeMember?.name}</h2></div><span className="mt-local">{personalTasks.filter(task=>task.done).length}/{personalTasks.length} выполнено</span></div><div className="mt-panel mt-inline-form"><input value={taskTitle} onChange={e=>setTaskTitle(e.target.value)} onKeyDown={e=>e.key==='Enter'&&addMemberTask()} placeholder="Например: выучить партию второго куплета"/><button className="mt-red-button" onClick={addMemberTask}>Добавить задачу</button></div><div className="mt-items">{personalTasks.map(task=><div className="mt-goal" key={task.id}><input type="checkbox" checked={task.done} onChange={()=>setMemberTasks(prev=>prev.map(item=>item.id===task.id?{...item,done:!item.done}:item))}/><span className={task.done?'done':''}>{task.title}</span><button onClick={()=>setMemberTasks(prev=>prev.filter(item=>item.id!==task.id))}>×</button></div>)}</div>{personalTasks.length===0&&<p className="mt-empty">Пока нет задач. Добавь личную музыкальную цель.</p>}</section>}
       {tab === 'Статистика' && <section className="mt-view"><div className="mt-section-title"><div><label>ДИНАМИКА КОЛЛЕКТИВА</label><h2>Статистика</h2></div></div><div className="mt-stats"><div><b>{rehearsals.length}</b><span>Репетиций запланировано</span></div><div><b>{ideas.length}</b><span>Идей сохранено</span></div><div><b>{goals.filter(g=>g.done).length}/{goals.length}</b><span>Целей выполнено</span></div></div></section>}
