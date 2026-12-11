@@ -471,20 +471,55 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   const [password,setPassword]=useState('');
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
+  const [mode,setMode]=useState<'login'|'signup'>('login');
+  const [confirmationPending,setConfirmationPending]=useState(false);
   const redirectTo=window.location.origin+window.location.pathname+window.location.search;
   const submit=async()=>{
-    setBusy(true);setMessage('');
+    setBusy(true);setMessage('');setConfirmationPending(false);
     try{
-      if(!email.trim()||!password)throw new Error('Укажи email и пароль.');
-      const {data,error}=await supabase.auth.signInWithPassword({email:email.trim(),password});
-      if(error)throw error;
-      if(data.session)onAuthenticated(data.session);
-    }catch(e){setMessage(e instanceof Error?e.message:'Не удалось выполнить вход.');}
+      const normalizedEmail=email.trim().toLowerCase();
+      if(!normalizedEmail||!password)throw new Error('Укажи email и пароль.');
+      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail))throw new Error('Проверь адрес электронной почты.');
+      if(password.length<8)throw new Error('Пароль должен содержать не менее 8 символов.');
+      if(mode==='signup'){
+        const {data,error}=await supabase.auth.signUp({
+          email:normalizedEmail,
+          password,
+          options:{emailRedirectTo:redirectTo}
+        });
+        if(error)throw error;
+        if(data.session){onAuthenticated(data.session);return;}
+        setConfirmationPending(true);
+        setMessage('Письмо для подтверждения отправлено на '+normalizedEmail+'. Открой письмо и перейди по ссылке — после подтверждения вернись сюда и войди.');
+      }else{
+        const {data,error}=await supabase.auth.signInWithPassword({email:normalizedEmail,password});
+        if(error){
+          if(error.message.toLowerCase().includes('email not confirmed')){
+            setConfirmationPending(true);
+            throw new Error('Почта ещё не подтверждена. Отправь письмо подтверждения повторно и перейди по ссылке из него.');
+          }
+          throw error;
+        }
+        if(data.session)onAuthenticated(data.session);
+      }
+    }catch(e){setMessage(e instanceof Error?e.message:'Не удалось выполнить действие. Попробуй ещё раз.');}
     finally{setBusy(false);}
   };
-  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>Вход в аккаунт</h1><p>Войди в существующий аккаунт MUSIC-TEAM. Если тебя пригласили в группу, открой ссылку-приглашение после входа.</p>
-  <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Твой пароль" onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
-  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':'Войти'}</button>{message&&<div className="mt-auth-message">{message}</div>}<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Если аккаунт существует, ссылка для восстановления будет отправлена на email.');}}>Забыли пароль?</button></div></div>;
+  const resendConfirmation=async()=>{
+    const normalizedEmail=email.trim().toLowerCase();
+    if(!normalizedEmail){setMessage('Сначала введи email.');return;}
+    setBusy(true);setMessage('');
+    const {error}=await supabase.auth.resend({type:'signup',email:normalizedEmail,options:{emailRedirectTo:redirectTo}});
+    setBusy(false);
+    setConfirmationPending(true);
+    setMessage(error?'Не удалось отправить письмо: '+error.message:'Если для этого адреса есть неподтверждённый аккаунт, письмо отправлено. Проверь входящие и папку «Спам».');
+  };
+  return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Регистрация'}</h1><p>{mode==='login'?'Войди по email и паролю. Если тебя пригласили в группу, открой ссылку-приглашение после входа.':'Создай аккаунт. Мы отправим письмо — подтверди адрес, чтобы активировать доступ к MUSIC-TEAM.'}</p>
+  <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='login'?'Твой пароль':'Не менее 8 символов'} onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
+  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Создать аккаунт'}</button>{message&&<div className="mt-auth-message">{message}</div>}
+  {confirmationPending&&<button className="mt-link" disabled={busy} onClick={()=>void resendConfirmation()}>Отправить письмо подтверждения повторно</button>}
+  {mode==='login'&&<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Если аккаунт существует, ссылка для восстановления будет отправлена на email.');}}>Забыли пароль?</button>}
+  <button className="mt-link" disabled={busy} onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');setConfirmationPending(false);}}>{mode==='login'?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти'}</button></div></div>;
 }
 function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const [loading,setLoading]=useState(true);
