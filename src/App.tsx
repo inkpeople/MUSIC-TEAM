@@ -388,7 +388,38 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, onInvite, 
     <main className="mt-main">
       <div className="mt-hero"><div><div className="mt-kicker">ТВОЯ ГРУППА · ТВОЙ ЗВУК</div><h1>Создавайте музыку.<br/><em>Растите вместе.</em></h1><p>Репетиции, идеи, записи и развитие коллектива — в одном месте.</p></div><div className="mt-hero-art"><span>♫</span><i/><b/></div></div>
       <button className="mt-ai-banner" onClick={()=>setTab('ИИ МУЗЫКАНТ')}><span className="mt-ai-symbol"><MusicIcon name="brain" size={24}/></span><span><b>ИИ МУЗЫКАНТ</b><small>Помощник группы · анализ партий · развитие звучания</small></span><strong>ОТКРЫТЬ →</strong></button><div className="mt-workspace"><label>ТЕКУЩИЙ КОЛЛЕКТИВ</label><input className="mt-group-input" value={group} onChange={e => setGroup(e.target.value)} aria-label="Название коллектива"/></div>
-      <nav className="mt-tabs">{tabs.map(item => <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={16}/><span>{item}</span></button>)}</nav>
+      <nav className="mt-tabs mt-nav-groups" aria-label="Основная навигация">
+        <section className="mt-nav-group">
+          <h3>ОБЗОР И МУЗЫКА</h3>
+          <div className="mt-nav-group-buttons">
+            {(['Главная','Музыка','Библиотека','Сет-лист'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={18}/><span>{item}</span></button>)}
+          </div>
+        </section>
+        <section className="mt-nav-group">
+          <h3>РЕПЕТИЦИИ И СОБЫТИЯ</h3>
+          <div className="mt-nav-group-buttons">
+            {(['Репетиции','Концерты'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={18}/><span>{item}</span></button>)}
+          </div>
+        </section>
+        <section className="mt-nav-group">
+          <h3>ТВОРЧЕСТВО И ИНСТРУМЕНТЫ</h3>
+          <div className="mt-nav-group-buttons">
+            {(['Инструменты','Дневник','Банк идей','Аудиобанк'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={18}/><span>{item}</span></button>)}
+          </div>
+        </section>
+        <section className="mt-nav-group">
+          <h3>КОМАНДА И УПРАВЛЕНИЕ</h3>
+          <div className="mt-nav-group-buttons">
+            {(['Участники','Чат','Задачи','Цели','Статистика','Кабинет'] as Tab[]).map(item => <button type="button" key={item} className={tab === item ? 'active' : ''} aria-current={tab === item ? 'page' : undefined} onClick={() => setTab(item)}><MusicIcon name={tabIcons[item]} size={18}/><span>{item}</span></button>)}
+          </div>
+        </section>
+        <section className="mt-nav-group mt-nav-ai-group">
+          <h3>ИИ-ПОМОЩНИК</h3>
+          <div className="mt-nav-group-buttons">
+            <button type="button" className={tab === 'ИИ МУЗЫКАНТ' ? 'active' : ''} aria-current={tab === 'ИИ МУЗЫКАНТ' ? 'page' : undefined} onClick={() => setTab('ИИ МУЗЫКАНТ')}><MusicIcon name="brain" size={18}/><span>ИИ музыкант</span></button>
+          </div>
+        </section>
+      </nav>
 
       {tab === 'Главная' && <section className="mt-view">
         <div className="mt-section-title"><div><label>РАБОЧАЯ ПАНЕЛЬ</label><h2>Привет, {activeMember?.name || 'музыкант'}</h2></div><span className="mt-local">● Облачная синхронизация включена</span></div>
