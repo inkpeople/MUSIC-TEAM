@@ -867,3 +867,43 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     outline: 2px solid Highlight;
   }
 }
+
+
+/* Animated violet status halo around the MUSIC-TEAM mark */
+.mt-logo{
+  position:relative;
+  isolation:isolate;
+  border-color:#a78bfa!important;
+  box-shadow:0 0 0 1px #a78bfa44,0 0 18px #8b5cf655!important;
+  animation:mt-logo-core-glow 2.8s ease-in-out infinite;
+}
+.mt-logo span{display:none!important}
+.mt-logo::before,
+.mt-logo::after{
+  content:"";
+  position:absolute;
+  inset:-5px;
+  border:1.5px solid #a78bfa;
+  border-radius:15px;
+  pointer-events:none;
+  opacity:.75;
+  animation:mt-logo-halo 2.8s ease-out infinite;
+}
+.mt-logo::after{
+  inset:-9px;
+  border-color:#8b5cf6;
+  animation-delay:1.4s;
+}
+@keyframes mt-logo-halo{
+  0%{transform:scale(.94);opacity:.72;box-shadow:0 0 5px #a78bfa66}
+  75%,100%{transform:scale(1.16);opacity:0;box-shadow:0 0 22px #8b5cf688}
+}
+@keyframes mt-logo-core-glow{
+  0%,100%{box-shadow:0 0 0 1px #a78bfa33,0 0 12px #8b5cf633}
+  50%{box-shadow:0 0 0 2px #a78bfa88,0 0 25px #8b5cf699}
+}
+@media(prefers-reduced-motion:reduce){
+  .mt-logo,.mt-logo::before,.mt-logo::after{animation:none!important}
+  .mt-logo::before{opacity:.5}
+  .mt-logo::after{display:none}
+}
