@@ -819,3 +819,13 @@ button, a, input, textarea, select { touch-action: manipulation; }
 .mt-footer-contact { color:#aaa2b8; }
 .mt-footer-contact a { color:#a98bff; font-weight:800; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
 .mt-footer-contact a:hover { color:#c8b7ff; }
+
+
+/* Navigation groups must scroll with the page, never cover the content */
+.mt-nav-groups {
+  position: static !important;
+  top: auto !important;
+  z-index: auto !important;
+  inset-block-start: auto !important;
+  align-self: stretch;
+}
