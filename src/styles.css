@@ -1165,3 +1165,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   }
   .mt-group-dropdown-profile { display:none!important; }
 }
+
+@media (max-width: 760px) {
+  .mt-nav-groups .mt-nav-ai-group { display:none!important; }
+}
