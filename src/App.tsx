@@ -214,7 +214,13 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   useEffect(() => { localStorage.setItem('mt-group', JSON.stringify(group)); }, [group]);
   const lastCloudWrite = useRef(0);
   const personalCloudWrite = useRef(0);
+  const lastGroupEdit = useRef(0);
+  const lastPersonalEdit = useRef(0);
+  const skipGroupCloudWrite = useRef(false);
+  const skipPersonalCloudWrite = useRef(false);
   useEffect(() => {
+    if (skipGroupCloudWrite.current) { skipGroupCloudWrite.current = false; return; }
+    lastGroupEdit.current = Date.now();
     const timer = window.setTimeout(async () => {
       const data = { 'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals, 'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist, 'mt-audio-items': audioItems, 'mt-concerts': concerts, 'mt-team-tasks': teamTasks };
       const updatedAt = new Date().toISOString();
@@ -227,6 +233,8 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     return () => window.clearTimeout(timer);
   }, [userId, bandId, group, ideas, goals, rehearsals, songs, setlist, audioItems, concerts, teamTasks]);
   useEffect(() => {
+    if (skipPersonalCloudWrite.current) { skipPersonalCloudWrite.current = false; return; }
+    lastPersonalEdit.current = Date.now();
     const timer = window.setTimeout(async () => {
       const data = { 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages };
       const updatedAt = new Date().toISOString();
@@ -295,21 +303,64 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_band_data', filter: 'band_id=eq.' + bandId }, payload => {
         const remote = payload.new as Record<string, unknown>;
         const remoteAt = Date.parse(String(remote.updated_at || ''));
-        if (remote.updated_by !== userId && remoteAt > lastCloudWrite.current + 1500) {
-          const ok = window.confirm('В MUSIC-TEAM появились более новые общие данные с другого устройства. Обновить приложение и загрузить их?');
-          if (ok) { applyCloudData((remote.data || {}) as Record<string, unknown>, CLOUD_KEYS); window.location.reload(); }
+        if (remote.updated_by === userId || !remote.data || remoteAt <= lastCloudWrite.current + 1500) return;
+        const age = Date.now() - lastGroupEdit.current;
+        if (age < 2500) {
+          window.setTimeout(async () => {
+            if (Date.now() - lastGroupEdit.current < 2500) return;
+            const { data } = await supabase.from('music_team_band_data').select('data,updated_at,updated_by').eq('band_id', bandId).maybeSingle();
+            if (!data || data.updated_by === userId) return;
+            const snapshot = (data.data || {}) as Record<string, unknown>;
+            skipGroupCloudWrite.current = true;
+            if ('mt-group' in snapshot) setGroup(String(snapshot['mt-group'] || bandName));
+            if ('mt-ideas' in snapshot) setIdeas(snapshot['mt-ideas'] as Note[]);
+            if ('mt-goals' in snapshot) setGoals(snapshot['mt-goals'] as Goal[]);
+            if ('mt-rehearsals' in snapshot) setRehearsals(snapshot['mt-rehearsals'] as Rehearsal[]);
+            if ('mt-songs' in snapshot) setSongs(snapshot['mt-songs'] as Song[]);
+            if ('mt-setlist' in snapshot) setSetlist(snapshot['mt-setlist'] as string[]);
+            if ('mt-audio-items' in snapshot) setAudioItems(snapshot['mt-audio-items'] as AudioItem[]);
+            if ('mt-concerts' in snapshot) setConcerts(snapshot['mt-concerts'] as Concert[]);
+            if ('mt-team-tasks' in snapshot) setTeamTasks(snapshot['mt-team-tasks'] as TeamTask[]);
+            setToast('Изменения группы синхронизированы');
+          }, 2600);
+          return;
         }
+        const snapshot = (remote.data || {}) as Record<string, unknown>;
+        skipGroupCloudWrite.current = true;
+        if ('mt-group' in snapshot) setGroup(String(snapshot['mt-group'] || bandName));
+        if ('mt-ideas' in snapshot) setIdeas(snapshot['mt-ideas'] as Note[]);
+        if ('mt-goals' in snapshot) setGoals(snapshot['mt-goals'] as Goal[]);
+        if ('mt-rehearsals' in snapshot) setRehearsals(snapshot['mt-rehearsals'] as Rehearsal[]);
+        if ('mt-songs' in snapshot) setSongs(snapshot['mt-songs'] as Song[]);
+        if ('mt-setlist' in snapshot) setSetlist(snapshot['mt-setlist'] as string[]);
+        if ('mt-audio-items' in snapshot) setAudioItems(snapshot['mt-audio-items'] as AudioItem[]);
+        if ('mt-concerts' in snapshot) setConcerts(snapshot['mt-concerts'] as Concert[]);
+        if ('mt-team-tasks' in snapshot) setTeamTasks(snapshot['mt-team-tasks'] as TeamTask[]);
+        setToast('Изменения группы синхронизированы');
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_user_data', filter: 'user_id=eq.' + userId }, payload => {
         const remote = payload.new as Record<string, unknown>;
         const remoteAt = Date.parse(String(remote.updated_at || ''));
-        if (remote.user_id === userId && remoteAt > personalCloudWrite.current + 1500) {
-          const ok = window.confirm('Личные данные обновлены на другом устройстве. Загрузить изменения?');
-          if (ok) { applyCloudData((remote.data || {}) as Record<string, unknown>, PERSONAL_KEYS); window.location.reload(); }
+        if (remote.user_id !== userId || !remote.data || remoteAt <= personalCloudWrite.current + 1500) return;
+        const applyPersonal = (snapshot: Record<string, unknown>) => {
+          skipPersonalCloudWrite.current = true;
+          if ('mt-notes' in snapshot) setNotes(snapshot['mt-notes'] as Note[]);
+          if ('mt-member-tasks' in snapshot) setMemberTasks(snapshot['mt-member-tasks'] as MemberTask[]);
+          if ('mt-ai-chat' in snapshot) setAiMessages(snapshot['mt-ai-chat'] as AIChatMessage[]);
+          setToast('Личные данные синхронизированы');
+        };
+        if (Date.now() - lastPersonalEdit.current < 2500) {
+          window.setTimeout(async () => {
+            if (Date.now() - lastPersonalEdit.current < 2500) return;
+            const { data } = await supabase.from('music_team_user_data').select('data,updated_at').eq('user_id', userId).maybeSingle();
+            if (data?.data) applyPersonal(data.data as Record<string, unknown>);
+          }, 2600);
+          return;
         }
+        applyPersonal(remote.data as Record<string, unknown>);
       }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [userId, bandId]);
+  }, [userId, bandId, bandName]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('mt-active-member', JSON.stringify(activeMemberId)); }, [activeMemberId]);
   useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
