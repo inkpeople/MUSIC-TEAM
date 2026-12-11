@@ -489,3 +489,102 @@ body{
 .mt-auth-card h2{font-size:17px;margin:14px 0 0}
 .mt-auth-card .mt-hint{font-size:10px;line-height:1.5;color:#998f8f}
 .mt-auth-message input{margin-top:8px;font-size:10px}
+
+
+/* Responsive layout: phones, tablets, VK iframe and wide desktop */
+html { width:100%; min-width:320px; overflow-x:hidden; }
+body { width:100%; min-width:320px; overflow-x:hidden; }
+#root { width:100%; min-width:0; }
+.mt-app, .mt-main, .mt-view { min-width:0; max-width:100%; }
+.mt-main img, .mt-main video, .mt-main iframe, .mt-panel, .mt-item,
+.mt-ai-chat, .mt-ai-banner, .mt-ai-hero { max-width:100%; }
+.mt-main input, .mt-main textarea, .mt-main select { max-width:100%; min-width:0; }
+.mt-header > *, .mt-brand, .mt-workspace > *, .mt-section-title > * { min-width:0; }
+
+@media (min-width:651px) and (max-width:900px) {
+  .mt-header { height:auto; min-height:72px; padding:12px 22px; gap:12px; }
+  .mt-brand b { font-size:15px; }
+  .mt-profile-shortcut { padding:7px 9px!important; gap:7px; }
+  .mt-profile-shortcut small { max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mt-main { width:calc(100% - 36px); }
+  .mt-hero { min-height:220px; gap:16px; }
+  .mt-hero h1 { font-size:clamp(38px,5.2vw,48px); }
+  .mt-hero-art { width:clamp(110px,16vw,150px); height:clamp(110px,16vw,150px); flex-basis:clamp(110px,16vw,150px); font-size:60px; margin-right:4px; }
+  .mt-workspace { flex-wrap:wrap; }
+  .mt-group-input { width:min(360px,55vw); }
+  .mt-tabs { display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:6px; }
+  .mt-tabs button { flex:initial; min-width:0; padding:10px 8px; font-size:10px; }
+  .mt-feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mt-cabinet-actions { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+@media (max-width:650px) {
+  .mt-header { min-height:64px; height:auto; padding:10px 12px; gap:8px; }
+  .mt-brand { gap:8px; }
+  .mt-logo { width:36px; height:36px; flex:0 0 36px; }
+  .mt-brand b { font-size:14px; letter-spacing:1.3px; }
+  .mt-brand small { font-size:7px; letter-spacing:.8px; }
+  .mt-profile-shortcut { max-width:48%; }
+  .mt-profile-shortcut b { max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .mt-main { width:calc(100% - 24px); }
+  .mt-hero { min-height:178px; gap:8px; }
+  .mt-hero h1 { font-size:clamp(29px,8vw,37px); overflow-wrap:anywhere; }
+  .mt-hero p { max-width:100%; font-size:10px; }
+  .mt-hero-art { width:72px; height:72px; flex:0 0 72px; font-size:34px; margin:0 3px 0 0; }
+  .mt-workspace { display:grid; grid-template-columns:1fr; gap:9px; padding:14px 0; }
+  .mt-group-input { width:100%; }
+  .mt-ai-banner { min-width:0; }
+  .mt-ai-banner b { font-size:13px; }
+  .mt-ai-banner small { line-height:1.4; }
+  .mt-view { padding:18px 0 28px; }
+  .mt-section-title { align-items:flex-start; flex-wrap:wrap; gap:8px; }
+  .mt-stats { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .mt-feature-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .mt-feature-grid button { min-width:0; overflow-wrap:anywhere; }
+  .mt-inline-form { min-width:0; }
+  .mt-bottom-nav { padding-left:2px; padding-right:2px; }
+  .mt-toast { width:calc(100% - 24px); max-width:420px; }
+}
+
+@media (max-width:420px) {
+  .mt-main { width:calc(100% - 20px); }
+  .mt-brand small { display:none; }
+  .mt-profile-shortcut { padding:5px 6px!important; }
+  .mt-profile-shortcut small { display:none; }
+  .mt-hero { min-height:158px; }
+  .mt-hero h1 { font-size:clamp(26px,7.6vw,32px); margin:9px 0; }
+  .mt-hero-art { width:58px; height:58px; flex-basis:58px; font-size:28px; }
+  .mt-kicker { font-size:8px; letter-spacing:1px; }
+  .mt-stats { gap:5px; }
+  .mt-stats div { padding:10px 7px; }
+  .mt-stats b { font-size:21px; }
+  .mt-stats span { font-size:7px; line-height:1.35; }
+  .mt-feature-grid { gap:7px; }
+  .mt-feature-grid button { min-height:135px; padding:11px; }
+  .mt-tile-icon { width:34px; height:34px; }
+  .mt-feature-grid strong { font-size:10px; }
+  .mt-feature-grid span { font-size:9px; line-height:1.45; }
+  .mt-panel { padding:13px; }
+  .mt-item { flex-wrap:wrap; }
+  .mt-calendar-day { min-height:35px; font-size:12px; }
+  .mt-ai-compose { gap:8px; }
+  .mt-ai-compose textarea { width:100%; }
+}
+
+@media (max-width:350px) {
+  .mt-header { padding-left:8px; padding-right:8px; }
+  .mt-brand b { font-size:12px; }
+  .mt-logo { width:32px; height:32px; flex-basis:32px; }
+  .mt-signout { font-size:8px; }
+  .mt-hero-art { display:none; }
+  .mt-stats b { font-size:18px; }
+  .mt-feature-grid { grid-template-columns:1fr; }
+  .mt-bottom-nav button { flex-basis:58px; }
+}
+
+@media (max-height:560px) and (orientation:landscape) {
+  .mt-bottom-nav { padding-top:5px; padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+  .mt-bottom-nav button { gap:2px; }
+  .mt-hero { min-height:145px; }
+  .mt-view { padding-top:16px; }
+}
