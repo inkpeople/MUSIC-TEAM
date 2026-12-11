@@ -325,7 +325,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
             if ('mt-audio-items' in snapshot) setAudioItems(snapshot['mt-audio-items'] as AudioItem[]);
             if ('mt-concerts' in snapshot) setConcerts(snapshot['mt-concerts'] as Concert[]);
             if ('mt-team-tasks' in snapshot) setTeamTasks(snapshot['mt-team-tasks'] as TeamTask[]);
-            setToast('Изменения группы синхронизированы');
+
           }, 2600);
           return;
         }
@@ -340,7 +340,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
         if ('mt-audio-items' in snapshot) setAudioItems(snapshot['mt-audio-items'] as AudioItem[]);
         if ('mt-concerts' in snapshot) setConcerts(snapshot['mt-concerts'] as Concert[]);
         if ('mt-team-tasks' in snapshot) setTeamTasks(snapshot['mt-team-tasks'] as TeamTask[]);
-        setToast('Изменения группы синхронизированы');
+
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_user_data', filter: 'user_id=eq.' + userId }, payload => {
         const remote = payload.new as Record<string, unknown>;
@@ -351,7 +351,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
           if ('mt-notes' in snapshot) setNotes(snapshot['mt-notes'] as Note[]);
           if ('mt-member-tasks' in snapshot) setMemberTasks(snapshot['mt-member-tasks'] as MemberTask[]);
           if ('mt-ai-chat' in snapshot) setAiMessages(snapshot['mt-ai-chat'] as AIChatMessage[]);
-          setToast('Личные данные синхронизированы');
+
         };
         if (Date.now() - lastPersonalEdit.current < 2500) {
           window.setTimeout(async () => {
