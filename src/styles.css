@@ -980,13 +980,22 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 }
 
 
-/* Give the long “Инструменты” navigation item the full row width */
-.mt-nav-group:nth-child(3) .mt-nav-group-buttons button:first-child {
-  grid-column: 1 / -1;
-  justify-content: flex-start;
-  white-space: normal;
+/* Keep every button in “Творчество и инструменты” the same size */
+.mt-nav-group:nth-child(3) .mt-nav-group-buttons button {
+  grid-column: auto;
+  min-width: 0;
+  padding: 8px 7px;
+  gap: 6px;
+  font-size: 10px;
 }
-.mt-nav-group:nth-child(3) .mt-nav-group-buttons button:first-child span {
+.mt-nav-group:nth-child(3) .mt-nav-group-buttons button svg {
+  flex: 0 0 16px;
+  width: 16px;
+  height: 16px;
+}
+.mt-nav-group:nth-child(3) .mt-nav-group-buttons button span {
+  min-width: 0;
+  white-space: nowrap;
   overflow-wrap: normal;
   word-break: normal;
 }
