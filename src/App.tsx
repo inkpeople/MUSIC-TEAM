@@ -606,18 +606,19 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   return <div className="mt-app">
     <header className="mt-header">
       <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
-      <div style={{ position: 'relative' }}>
-        <button type="button" aria-label="Уведомления" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(value => !value)} style={{ position: 'relative', border: '1px solid var(--mt-border, #34343b)', background: 'transparent', color: 'inherit', borderRadius: 12, padding: '9px 12px', cursor: 'pointer', fontSize: 18 }}>
-          🔔{notifications.some(item => !item.read_at) && <span style={{ position: 'absolute', top: 3, right: 4, width: 8, height: 8, borderRadius: 20, background: '#ef4444' }} />}
+      <div className="mt-notifications-wrap">
+        <button type="button" className="mt-notifications-trigger" aria-label="Уведомления" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(value => !value)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21h4"/></svg>
+          {notifications.some(item => !item.read_at) && <span className="mt-notifications-badge">{notifications.filter(item => !item.read_at).length > 9 ? '9+' : notifications.filter(item => !item.read_at).length}</span>}
         </button>
-        {notificationsOpen && <div role="dialog" aria-label="Уведомления группы" style={{ position: 'absolute', zIndex: 50, right: 0, top: 'calc(100% + 10px)', width: 'min(340px, calc(100vw - 32px))', maxHeight: 420, overflowY: 'auto', padding: 14, borderRadius: 16, background: '#17171b', border: '1px solid #393940', boxShadow: '0 16px 40px #0008', color: '#fff' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}><b>Уведомления</b><button type="button" onClick={() => void markAllNotificationsRead()} style={{ border: 0, background: 'transparent', color: '#e5a0a0', cursor: 'pointer', fontSize: 12 }}>Прочитать все</button></div>
-          {notificationsError && <p style={{ color: '#ff9b9b', fontSize: 12 }}>{notificationsError}</p>}
-          {!notifications.length && <p style={{ color: '#aaa', fontSize: 13 }}>Пока нет уведомлений</p>}
-          {notifications.map(item => <button key={item.id} type="button" onClick={() => void markNotificationRead(item)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderTop: '1px solid #333', padding: '11px 2px', background: item.read_at ? 'transparent' : '#ffffff0a', color: 'inherit', cursor: 'pointer' }}>
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: 13 }}>{item.title}</b>{!item.read_at && <i style={{ width: 7, height: 7, flex: '0 0 7px', borderRadius: 9, background: '#ef4444', marginTop: 4 }} />}</span>
-            <span style={{ display: 'block', color: '#bbb', fontSize: 12, marginTop: 4 }}>{item.body}</span>
-            <span style={{ display: 'block', color: '#777', fontSize: 10, marginTop: 5 }}>{new Date(item.created_at).toLocaleString('ru-RU')}</span>
+        {notificationsOpen && <div className="mt-notifications-popover" role="dialog" aria-label="Уведомления группы">
+          <div className="mt-notifications-heading"><b>Уведомления</b><button type="button" onClick={() => void markAllNotificationsRead()}>Прочитать все</button></div>
+          {notificationsError && <p className="mt-notifications-error">{notificationsError}</p>}
+          {!notifications.length && <p className="mt-notifications-empty">Пока нет уведомлений</p>}
+          {notifications.map(item => <button key={item.id} type="button" className={'mt-notification-item' + (item.read_at ? '' : ' unread')} onClick={() => void markNotificationRead(item)}>
+            <span className="mt-notification-title"><b>{item.title}</b>{!item.read_at && <i />}</span>
+            <span className="mt-notification-body">{item.body}</span>
+            <span className="mt-notification-date">{new Date(item.created_at).toLocaleString('ru-RU')}</span>
           </button>)}
         </div>}
       </div>
