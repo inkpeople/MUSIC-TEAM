@@ -799,3 +799,23 @@ button, a, input, textarea, select { touch-action: manipulation; }
   .mt-nav-group-buttons { gap: 10px; }
   .mt-nav-group-buttons button { min-height: 56px; padding: 13px 15px; font-size: 14px; gap: 12px; }
 }
+
+
+.mt-footer {
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:10px;
+  padding:28px 12px calc(28px + env(safe-area-inset-bottom));
+  border-top:1px solid #ffffff16;
+  color:#938ba4;
+  font-size:11px;
+  letter-spacing:.2px;
+  line-height:1.6;
+  text-align:center;
+}
+.mt-footer-brand { color:#e7e1f1; font-weight:900; letter-spacing:2px; }
+.mt-footer-sync { display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; }
+.mt-footer-contact { color:#aaa2b8; }
+.mt-footer-contact a { color:#a98bff; font-weight:800; text-decoration:underline; text-underline-offset:3px; overflow-wrap:anywhere; }
+.mt-footer-contact a:hover { color:#c8b7ff; }
