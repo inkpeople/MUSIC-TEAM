@@ -334,12 +334,14 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     void onProfileChange(updated.name, updated.instrument, updated.bio);
   };
   const uploadAvatar = async (file: File) => {
-    if (!file.type.startsWith('image/')) { notify('Выбери изображение'); return; }
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
+    if (!allowedTypes.includes(file.type)) { notify('Выбери фото в формате JPG, PNG, WebP или AVIF'); return; }
     if (file.size > 5 * 1024 * 1024) { notify('Фото должно быть не больше 5 МБ'); return; }
-    const ext = (file.name.split('.').pop() || 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
-    const path = userId + '/' + id() + '.' + ext;
-    const { data: previousProfile } = await supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
-    const { error: uploadError } = await supabase.storage.from('music-team-avatars').upload(path, file, { contentType: file.type, upsert: false });
+    const extByType: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/avif': 'avif' };
+    const path = userId + '/' + id() + '.' + extByType[file.type];
+    const { data: previousProfile, error: previousError } = await supabase.from('profiles').select('avatar_url').eq('id', userId).maybeSingle();
+    if (previousError) { notify('Не удалось проверить профиль: ' + previousError.message); return; }
+    const { error: uploadError } = await supabase.storage.from('music-team-avatars').upload(path, file, { contentType: file.type, upsert: false, cacheControl: '3600' });
     if (uploadError) { notify('Не удалось загрузить фото: ' + uploadError.message); return; }
     const { error: profileError } = await supabase.from('profiles').update({ avatar_url: path }).eq('id', userId);
     if (profileError) {
@@ -347,10 +349,17 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       notify('Не удалось сохранить фото профиля: ' + profileError.message);
       return;
     }
+    const { data: signed, error: signedError } = await supabase.storage.from('music-team-avatars').createSignedUrl(path, 60 * 60 * 24 * 7);
+    if (signedError || !signed?.signedUrl) {
+      notify('Фото сохранено, но не удалось открыть его: ' + (signedError?.message || 'ссылка не создана'));
+      return;
+    }
     const oldPath = previousProfile?.avatar_url;
-    if (oldPath && !/^https?:\/\//i.test(oldPath) && oldPath !== path) await supabase.storage.from('music-team-avatars').remove([oldPath]);
-    const { data: signed } = await supabase.storage.from('music-team-avatars').createSignedUrl(path, 60 * 60 * 24 * 7);
-    setMembers(prev => prev.map(member => member.id === userId ? { ...member, avatarUrl: signed?.signedUrl } : member));
+    if (oldPath && !/^https?:\/\//i.test(oldPath) && oldPath !== path) {
+      const { error: removeError } = await supabase.storage.from('music-team-avatars').remove([oldPath]);
+      if (removeError) console.warn('MUSIC-TEAM previous avatar cleanup failed', removeError.message);
+    }
+    setMembers(prev => prev.map(member => member.id === userId ? { ...member, avatarUrl: signed.signedUrl } : member));
     notify('Фото профиля обновлено');
   };
   const sendInvitation = async () => {
@@ -842,7 +851,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
         supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle()
       ]);
       if(membersError)throw membersError;if(cloudError)throw cloudError;
-      const mapped=await Promise.all((rows||[]).map(async(row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;let avatarUrl=p?.avatar_url||undefined;if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){const {data}=await supabase.storage.from('music-team-avatars').createSignedUrl(avatarUrl,3600);avatarUrl=data?.signedUrl||undefined;}return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl};}));
+      const mapped=await Promise.all((rows||[]).map(async(row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;let avatarUrl=p?.avatar_url||undefined;if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){const {data,error}=await supabase.storage.from('music-team-avatars').createSignedUrl(avatarUrl,60*60*24*7);if(error)console.warn('MUSIC-TEAM avatar URL refresh failed',row.user_id,error.message);avatarUrl=data?.signedUrl||undefined;}return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl};}));
       clearLocalData([...CLOUD_KEYS, ...PERSONAL_KEYS]);
       if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>, CLOUD_KEYS);
       const {data:personal,error:personalError}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
