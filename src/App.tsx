@@ -349,7 +349,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     }
     const oldPath = previousProfile?.avatar_url;
     if (oldPath && !/^https?:\/\//i.test(oldPath) && oldPath !== path) await supabase.storage.from('music-team-avatars').remove([oldPath]);
-    const { data: signed } = await supabase.storage.from('music-team-avatars').createSignedUrl(path, 3600);
+    const { data: signed } = await supabase.storage.from('music-team-avatars').createSignedUrl(path, 60 * 60 * 24 * 7);
     setMembers(prev => prev.map(member => member.id === userId ? { ...member, avatarUrl: signed?.signedUrl } : member));
     notify('Фото профиля обновлено');
   };
@@ -816,14 +816,15 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const loadTeam=async(preferredBandId?:string)=>{
     setLoading(true);setError('');
     try{
+      const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name,avatar_url').eq('id',session.user.id).maybeSingle();
+      if(profileError)throw profileError;
       const vkUserInfo: any = await bridge.send('VKWebAppGetUserInfo').catch(() => null);
       const vkPhoto = typeof vkUserInfo?.photo_200 === 'string' ? vkUserInfo.photo_200 : (typeof vkUserInfo?.photo_100 === 'string' ? vkUserInfo.photo_100 : '');
-      if (vkPhoto) {
+      // Do not overwrite a manually uploaded Storage avatar with an external VK URL.
+      if (vkPhoto && !profile?.avatar_url) {
         const { error: vkPhotoError } = await supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id);
         if (vkPhotoError) console.warn('MUSIC-TEAM VK avatar sync failed', vkPhotoError.message);
       }
-      const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle();
-      if(profileError)throw profileError;
       if(profile?.display_name){setProfileName(profile.display_name);}
       const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
       if(linkError)throw linkError;
