@@ -978,3 +978,15 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 @media(prefers-reduced-motion:reduce) {
   .mt-header > .mt-signout { transition:none; }
 }
+
+
+/* Give the long “Инструменты” navigation item the full row width */
+.mt-nav-group:nth-child(3) .mt-nav-group-buttons button:first-child {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  white-space: normal;
+}
+.mt-nav-group:nth-child(3) .mt-nav-group-buttons button:first-child span {
+  overflow-wrap: normal;
+  word-break: normal;
+}
