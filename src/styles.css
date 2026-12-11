@@ -1194,3 +1194,31 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .mt-notification-item{min-width:0;overflow-wrap:anywhere}
   .mt-notification-body{overflow-wrap:anywhere}
 }
+
+
+/* iOS Safari / iOS WebView: navigation stays in the main panel. */
+@supports (-webkit-touch-callout: none) {
+  .mt-app { min-height: 100vh; min-height: 100dvh; padding-bottom: env(safe-area-inset-bottom) !important; }
+  .mt-bottom-nav { display: none !important; }
+  .mt-nav-groups {
+    display: grid !important;
+    position: static !important;
+    grid-template-columns: 1fr !important;
+    gap: 10px !important;
+    overflow: visible !important;
+    padding-bottom: 14px !important;
+  }
+  .mt-nav-groups .mt-nav-group { min-width: 0; }
+  .mt-nav-groups .mt-nav-group-buttons {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 8px !important;
+  }
+  .mt-nav-groups .mt-nav-group-buttons button {
+    min-width: 0;
+    min-height: 48px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
