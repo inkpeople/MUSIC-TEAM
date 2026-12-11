@@ -999,3 +999,20 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   overflow-wrap: normal;
   word-break: normal;
 }
+
+
+/* Account menu with quick in-app group switching */
+.mt-profile-menu-wrap{position:relative;display:flex;align-items:center;z-index:40}
+.mt-profile-shortcut[aria-expanded="true"]{border-color:#8b5cf6!important;background:#302b43!important}
+.mt-group-dropdown{position:absolute;top:calc(100% + 10px);right:0;width:min(310px,calc(100vw - 28px));padding:10px;border:1px solid #625486;border-radius:15px;background:#252735;box-shadow:0 18px 48px #0009;z-index:60}
+.mt-group-dropdown-title{padding:7px 9px 10px;color:#b9a5ff;font-size:9px;font-weight:800;letter-spacing:1.5px}
+.mt-group-dropdown>button:not(.mt-group-dropdown-profile){position:relative;display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:9px 34px 9px 11px;text-align:left;border:1px solid transparent;border-radius:10px;background:transparent;color:#f4f1ff}
+.mt-group-dropdown>button:not(.mt-group-dropdown-profile):not(:disabled):hover{background:#343047;border-color:#625486}
+.mt-group-dropdown>button.active{background:#30394a;border-color:#2dd4bf55}
+.mt-group-dropdown>button:disabled{opacity:1;cursor:default}
+.mt-group-option-name{min-width:0;flex:1;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.mt-group-dropdown button small{color:#aaa7bd;font-size:10px;white-space:nowrap}
+.mt-group-current{position:absolute;right:12px;color:#2dd4bf;font-weight:800}
+.mt-group-dropdown>p{margin:8px;color:#b7b6c9;font-size:11px}
+.mt-group-dropdown .mt-group-dropdown-profile{width:100%;margin-top:7px;padding:10px;border:0;border-top:1px solid #ffffff18;background:transparent;color:#2dd4bf;text-align:left;font-size:11px}
+@media(max-width:650px){.mt-profile-menu-wrap{position:relative}.mt-group-dropdown{right:0;top:calc(100% + 8px)}}
