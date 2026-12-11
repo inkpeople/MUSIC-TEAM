@@ -612,7 +612,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     }
   };
 
-  return <div className="mt-app">
+  return <div className={`mt-app ${/Android/i.test(navigator.userAgent) ? "mt-platform-android" : "mt-platform-web"}`}>
     <header className="mt-header">
       <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
       <div className="mt-notifications-wrap">
