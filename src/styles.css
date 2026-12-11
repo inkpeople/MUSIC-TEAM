@@ -1226,3 +1226,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
     -webkit-tap-highlight-color: transparent;
   }
 }
+
+/* Create a new band directly from the group switcher. */
+.mt-group-dropdown-create{display:flex!important;align-items:center;justify-content:center;width:100%;margin:10px 0 6px;padding:12px 14px;border:1px dashed rgba(125,105,220,.65);border-radius:12px;background:rgba(125,105,220,.10);color:#65d8c5;font-weight:700;cursor:pointer}
+.mt-create-group-inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:10px 0}
+.mt-create-group-inline input{min-width:0;width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid rgba(145,125,220,.55);border-radius:10px;background:#171824;color:#fff}
+.mt-create-group-inline>button:not(.mt-create-group-cancel){padding:10px 13px;border:0;border-radius:10px;background:#35cbb2;color:#111;font-weight:700}
+.mt-create-group-inline>button:disabled{opacity:.5}
+.mt-create-group-inline small{grid-column:1/-1;color:#ff8c9a}
+.mt-create-group-inline .mt-create-group-cancel{grid-column:1/-1;border:0;background:transparent;color:#aaa;padding:7px}
