@@ -711,3 +711,91 @@ button, a, input, textarea, select { touch-action: manipulation; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Clear, categorized navigation made of real action buttons */
+.mt-nav-groups {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px;
+  margin: 0;
+  border: 1px solid #ffffff16;
+  border-radius: 16px;
+  background: linear-gradient(145deg, #171821, #101116);
+  box-shadow: 0 12px 30px #0003;
+}
+.mt-nav-group {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #ffffff12;
+  border-radius: 12px;
+  background: #ffffff05;
+}
+.mt-nav-group h3 {
+  margin: 0 0 10px;
+  padding: 0 2px 8px;
+  border-bottom: 1px solid #ffffff18;
+  color: #a99dbb;
+  font: 800 9px/1.4 Manrope, Arial, sans-serif;
+  letter-spacing: 1.15px;
+}
+.mt-nav-group-buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.mt-nav-group-buttons button {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 9px 10px;
+  border: 1px solid #ffffff12;
+  border-radius: 9px;
+  background: #0c0d13;
+  color: #c4bdcf;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+  transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease;
+}
+.mt-nav-group-buttons button svg { flex: 0 0 18px; color: #9c8cc2; }
+.mt-nav-group-buttons button span { min-width: 0; overflow-wrap: anywhere; }
+.mt-nav-group-buttons button.active {
+  border-color: #8963ff;
+  background: linear-gradient(110deg, #38256e, #20203a);
+  color: #fff;
+  box-shadow: inset 3px 0 #9c7aff, 0 0 0 1px #8963ff20;
+}
+.mt-nav-group-buttons button.active svg { color: #c8b5ff; }
+.mt-nav-ai-group { border-color: #51418b70; background: linear-gradient(145deg,#241c3d,#151522); }
+.mt-nav-ai-group h3 { color: #b6a0ff; }
+.mt-nav-ai-group .mt-nav-group-buttons { grid-template-columns: 1fr; }
+.mt-nav-ai-group button { border-color: #6650a7; background: #211a35; }
+@media (hover:hover) and (pointer:fine) {
+  .mt-nav-group-buttons button:hover { border-color: #7662a9; background: #211d30; color: #fff; transform: translateY(-1px); }
+}
+@media (max-width: 900px) {
+  .mt-nav-groups { grid-template-columns: repeat(2, minmax(0,1fr)); }
+}
+@media (max-width: 560px) {
+  .mt-nav-groups { grid-template-columns: 1fr; gap: 9px; padding: 10px; }
+  .mt-nav-group { padding: 10px; }
+  .mt-nav-group-buttons { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .mt-nav-group-buttons button { min-height: 46px; font-size: 11px; }
+}
+@media (max-width: 350px) {
+  .mt-nav-group-buttons { grid-template-columns: 1fr; }
+}
+@media (min-width: 1800px) {
+  .mt-nav-groups { gap: 16px; padding: 20px; }
+  .mt-nav-group { padding: 17px; }
+  .mt-nav-group h3 { font-size: 12px; }
+  .mt-nav-group-buttons { gap: 10px; }
+  .mt-nav-group-buttons button { min-height: 56px; padding: 13px 15px; font-size: 14px; gap: 12px; }
+}
