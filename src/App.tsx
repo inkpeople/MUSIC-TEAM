@@ -960,7 +960,21 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
     if(error)setError(error.message);else await loadTeam();
     setBusy(false);
   };
-  const createBandFromMenu=async(name:string)=>{\n    if(name.trim().length<2)throw new Error('Название группы должно содержать минимум 2 символа.');\n    const {data,error}=await supabase.rpc('music_team_create_band',{p_name:name.trim(),p_display_name:profileName.trim()||'Музыкант'});\n    if(error)throw error;\n    let newBandId=typeof data==='string'?data:(data&&typeof data==='object'?(data as any).id|| (data as any).band_id:'');\n    if(!newBandId){\n      const {data:membership,error:membershipError}=await supabase.from('band_members').select('band_id,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();\n      if(membershipError)throw membershipError;\n      newBandId=membership?.band_id||'';\n    }\n    if(!newBandId)throw new Error('Группа создана, но не удалось определить её ID. Обнови список групп.');\n    setSelectedBandId(newBandId);\n    await loadTeam(newBandId);\n  };\n  const makeInvite=async(email:string,phone:string,role:string)=>{
+  const createBandFromMenu=async(name:string)=>{
+    if(name.trim().length<2)throw new Error('Название группы должно содержать минимум 2 символа.');
+    const {data,error}=await supabase.rpc('music_team_create_band',{p_name:name.trim(),p_display_name:profileName.trim()||'Музыкант'});
+    if(error)throw error;
+    let newBandId=typeof data==='string'?data:(data&&typeof data==='object'?(data as any).id|| (data as any).band_id:'');
+    if(!newBandId){
+      const {data:membership,error:membershipError}=await supabase.from('band_members').select('band_id,created_at').eq('user_id',session.user.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
+      if(membershipError)throw membershipError;
+      newBandId=membership?.band_id||'';
+    }
+    if(!newBandId)throw new Error('Группа создана, но не удалось определить её ID. Обнови список групп.');
+    setSelectedBandId(newBandId);
+    await loadTeam(newBandId);
+  };
+  const makeInvite=async(email:string,phone:string,role:string)=>{
     if(!team)throw new Error('Группа не выбрана.');
     const {data,error}=await supabase.rpc('music_team_create_invitation',{p_band_id:team.bandId,p_email:email.trim()||null,p_phone:phone.trim()||null,p_display_role:role});
     if(error)throw error;
