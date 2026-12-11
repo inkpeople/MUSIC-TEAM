@@ -1131,3 +1131,37 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .mt-notifications-trigger { width:36px;height:36px;border-radius:10px; }
   .mt-notifications-trigger svg { width:18px;height:18px; }
 }
+
+
+/* Mobile: bottom navigation is the primary route switcher.
+   Hide its duplicate entries in the expanded desktop navigation. */
+@media (max-width: 760px) {
+  .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(2),
+  .mt-nav-groups .mt-nav-group:nth-child(2) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(3) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(4) .mt-nav-group-buttons button:nth-child(6),
+  .mt-nav-groups .mt-nav-ai-group .mt-nav-group-buttons button {
+    display:none!important;
+  }
+  .mt-nav-groups .mt-nav-group-buttons {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .mt-nav-groups .mt-nav-group:has(.mt-nav-group-buttons button:not([style*="display: none"])) {
+    margin-bottom:10px;
+  }
+  .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons,
+  .mt-nav-groups .mt-nav-group:nth-child(2) .mt-nav-group-buttons,
+  .mt-nav-groups .mt-nav-group:nth-child(3) .mt-nav-group-buttons,
+  .mt-nav-groups .mt-nav-group:nth-child(4) .mt-nav-group-buttons {
+    gap:8px;
+  }
+  .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(2),
+  .mt-nav-groups .mt-nav-group:nth-child(2) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(3) .mt-nav-group-buttons button:nth-child(1),
+  .mt-nav-groups .mt-nav-group:nth-child(4) .mt-nav-group-buttons button:nth-child(6) {
+    display:none!important;
+  }
+  .mt-group-dropdown-profile { display:none!important; }
+}
