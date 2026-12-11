@@ -46,6 +46,7 @@ const tabIcons: Record<Tab, IconName> = {
 type Goal = { id: string; title: string; done: boolean };
 type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; createdAt: string; source?: 'ai' | 'bot' };
 type TeamMessage = { id: string; band_id: string; sender_id: string; body: string; created_at: string };
+type TeamNotification = { id: string; band_id: string; recipient_id: string; actor_id: string | null; title: string; body: string; event_type: string; created_at: string; read_at: string | null };
 type Rehearsal = { id: string; title: string; date: string; place: string }; type Concert = { id: string; title: string; date: string; place: string; details: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
 
 function offlineMusicReply(question: string): string {
@@ -161,6 +162,9 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const [chatDraft, setChatDraft] = useState('');
   const [chatSending, setChatSending] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [notifications, setNotifications] = useState<TeamNotification[]>([]);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [notificationsError, setNotificationsError] = useState('');
   const activeMember = members.find(member => member.id === activeMemberId) ?? members[0];
   const personalNotes = notes.filter(note => !note.ownerId || note.ownerId === activeMember?.id);
   const personalTasks = memberTasks.filter(task => task.memberId === activeMember?.id);
@@ -228,6 +232,43 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
     }, 1000);
     return () => window.clearTimeout(timer);
   }, [userId, notes, memberTasks, aiMessages]);
+  useEffect(() => {
+    let alive = true;
+    const loadNotifications = async () => {
+      const { data, error } = await supabase.from('music_team_notifications')
+        .select('id,band_id,recipient_id,actor_id,title,body,event_type,created_at,read_at')
+        .eq('band_id', bandId).eq('recipient_id', userId)
+        .order('created_at', { ascending: false }).limit(30);
+      if (!alive) return;
+      if (error) setNotificationsError('Не удалось загрузить уведомления: ' + error.message);
+      else { setNotificationsError(''); setNotifications((data || []) as TeamNotification[]); }
+    };
+    void loadNotifications();
+    const channel = supabase.channel('music-team-notifications-' + bandId + '-' + userId)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'music_team_notifications', filter: 'recipient_id=eq.' + userId }, payload => {
+        const item = payload.new as TeamNotification;
+        if (item.band_id === bandId) setNotifications(prev => [item, ...prev.filter(old => old.id !== item.id)].slice(0, 30));
+      })
+      .subscribe();
+    return () => { alive = false; void supabase.removeChannel(channel); };
+  }, [bandId, userId]);
+
+  const markNotificationRead = async (item: TeamNotification) => {
+    if (item.read_at) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('music_team_notifications').update({ read_at: readAt }).eq('id', item.id).eq('recipient_id', userId);
+    if (error) { setNotificationsError('Не удалось отметить уведомление: ' + error.message); return; }
+    setNotifications(prev => prev.map(row => row.id === item.id ? { ...row, read_at: readAt } : row));
+  };
+  const markAllNotificationsRead = async () => {
+    const unread = notifications.filter(item => !item.read_at);
+    if (!unread.length) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from('music_team_notifications').update({ read_at: readAt }).eq('band_id', bandId).eq('recipient_id', userId).is('read_at', null);
+    if (error) { setNotificationsError('Не удалось отметить уведомления: ' + error.message); return; }
+    setNotifications(prev => prev.map(row => row.read_at ? row : { ...row, read_at: readAt }));
+  };
+
   useEffect(() => {
     let alive = true;
     const loadMessages = async () => {
@@ -560,6 +601,21 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   return <div className="mt-app">
     <header className="mt-header">
       <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
+      <div style={{ position: 'relative' }}>
+        <button type="button" aria-label="Уведомления" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen(value => !value)} style={{ position: 'relative', border: '1px solid var(--mt-border, #34343b)', background: 'transparent', color: 'inherit', borderRadius: 12, padding: '9px 12px', cursor: 'pointer', fontSize: 18 }}>
+          🔔{notifications.some(item => !item.read_at) && <span style={{ position: 'absolute', top: 3, right: 4, width: 8, height: 8, borderRadius: 20, background: '#ef4444' }} />}
+        </button>
+        {notificationsOpen && <div role="dialog" aria-label="Уведомления группы" style={{ position: 'absolute', zIndex: 50, right: 0, top: 'calc(100% + 10px)', width: 'min(340px, calc(100vw - 32px))', maxHeight: 420, overflowY: 'auto', padding: 14, borderRadius: 16, background: '#17171b', border: '1px solid #393940', boxShadow: '0 16px 40px #0008', color: '#fff' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 10 }}><b>Уведомления</b><button type="button" onClick={() => void markAllNotificationsRead()} style={{ border: 0, background: 'transparent', color: '#e5a0a0', cursor: 'pointer', fontSize: 12 }}>Прочитать все</button></div>
+          {notificationsError && <p style={{ color: '#ff9b9b', fontSize: 12 }}>{notificationsError}</p>}
+          {!notifications.length && <p style={{ color: '#aaa', fontSize: 13 }}>Пока нет уведомлений</p>}
+          {notifications.map(item => <button key={item.id} type="button" onClick={() => void markNotificationRead(item)} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderTop: '1px solid #333', padding: '11px 2px', background: item.read_at ? 'transparent' : '#ffffff0a', color: 'inherit', cursor: 'pointer' }}>
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}><b style={{ fontSize: 13 }}>{item.title}</b>{!item.read_at && <i style={{ width: 7, height: 7, flex: '0 0 7px', borderRadius: 9, background: '#ef4444', marginTop: 4 }} />}</span>
+            <span style={{ display: 'block', color: '#bbb', fontSize: 12, marginTop: 4 }}>{item.body}</span>
+            <span style={{ display: 'block', color: '#777', fontSize: 10, marginTop: 5 }}>{new Date(item.created_at).toLocaleString('ru-RU')}</span>
+          </button>)}
+        </div>}
+      </div>
       <div className="mt-profile-menu-wrap"><button type="button" className="mt-group mt-profile-shortcut" aria-expanded={groupMenuOpen} aria-haspopup="true" onClick={() => setGroupMenuOpen(value => !value)}><span className="mt-avatar-small">{activeMember?.avatarUrl?<img src={activeMember.avatarUrl} alt=""/>:(activeMember?.name || 'М').slice(0,1).toUpperCase()}</span><span><b>{activeMember?.name || 'Профиль'}</b><small>{activeMember?.role || 'Участник'}</small></span><span className="mt-profile-chevron">{groupMenuOpen ? '⌃' : '⌄'}</span></button>{groupMenuOpen&&<div className="mt-group-dropdown" role="menu"><div className="mt-group-dropdown-title">МОИ ГРУППЫ</div>{availableTeams.map(item=><button type="button" role="menuitem" key={item.id} className={item.id===bandId?'active':''} disabled={item.id===bandId} onClick={()=>{setGroupMenuOpen(false);onSwitchBand(item.id);}}><span className="mt-group-option-name">{item.name}</span><small>{item.role}</small>{item.id===bandId&&<span className="mt-group-current">✓</span>}</button>)}{availableTeams.length===0&&<p>Группы не найдены</p>}<button type="button" className="mt-group-dropdown-profile" onClick={()=>{setGroupMenuOpen(false);setTab('Кабинет');}}>Открыть кабинет</button></div>}</div><button className="mt-signout" onClick={onSignOut}>Выйти</button>
     </header>
     <main className="mt-main">
