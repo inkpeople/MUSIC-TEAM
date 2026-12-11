@@ -13,7 +13,8 @@ function clearLocalData(keys: string[]) { for (const key of keys) localStorage.r
 type Tab = 'Главная' | 'Музыка' | 'Библиотека' | 'Сет-лист' | 'Репетиции' | 'Концерты' | 'Чат' | 'Инструменты' | 'Дневник' | 'Банк идей' | 'Аудиобанк' | 'Задачи' | 'Цели' | 'Статистика' | 'Участники' | 'Кабинет' | 'ИИ МУЗЫКАНТ';
 type Note = { id: string; title: string; body: string; createdAt: string; ownerId?: string };
 type Member = { id: string; name: string; role: string; instrument: string; bio: string; joinedAt: string; phone?: string; avatarUrl?: string };
-type MemberTask = { id: string; title: string; memberId: string; done: boolean; createdAt: string };\ntype TeamTask = { id: string; title: string; memberId: string; done: boolean; createdAt: string; dueDate?: string };
+type MemberTask = { id: string; title: string; memberId: string; done: boolean; createdAt: string };
+type TeamTask = { id: string; title: string; memberId: string; done: boolean; createdAt: string; dueDate?: string };
 type IconName = 'home' | 'music' | 'calendar' | 'mic' | 'chat' | 'tools' | 'note' | 'idea' | 'task' | 'target' | 'chart' | 'users' | 'brain' | 'concert' | 'profile' | 'library' | 'list';
 function MusicIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -53,10 +54,20 @@ function offlineMusicReply(question: string): string {
     return "Привет! Я резервный музыкальный бот MUSIC-TEAM. Основной ИИ сейчас недоступен, поэтому отвечаю по встроенным музыкальным подсказкам. Могу помочь с ритмом, теорией, инструментами, аранжировкой и планом репетиции. С чего начнём?";
   }
   if (/ритм|метроном|тайминг|темп|bpm|чувств.*ритм/.test(q)) {
-    return "Попробуй упражнение на 10 минут:\n1. Выставь метроном на 60 BPM и играй четверти 2 минуты.\n2. Играй восьмые, считая «раз-и, два-и» ещё 2 минуты.\n3. Оставь метроном только на 2-й и 4-й долях и держи пульс 3 минуты.\n4. Запиши минуту игры и проверь, не ускоряешься ли.\nНачни медленно и повышай темп на 3–5 BPM только после нескольких чистых повторов.";
+    return "Попробуй упражнение на 10 минут:
+1. Выставь метроном на 60 BPM и играй четверти 2 минуты.
+2. Играй восьмые, считая «раз-и, два-и» ещё 2 минуты.
+3. Оставь метроном только на 2-й и 4-й долях и держи пульс 3 минуты.
+4. Запиши минуту игры и проверь, не ускоряешься ли.
+Начни медленно и повышай темп на 3–5 BPM только после нескольких чистых повторов.";
   }
   if (/бас|бас-гитар|барабан|ударн|грув|ритм-секц/.test(q)) {
-    return "Чтобы бас и барабаны звучали плотнее:\n1. Сначала отработайте только бочку и бас на одном ритмическом рисунке.\n2. Зафиксируйте акценты и длительности нот, особенно паузы.\n3. Малый барабан держите стабильно, не перегружая рисунок.\n4. Репетируйте под метроном, затем сыграйте тот же фрагмент без него и запишите.\nПолезно отдельно проверить, совпадают ли атаки баса с бочкой и не затягиваются ли ноты баса.";
+    return "Чтобы бас и барабаны звучали плотнее:
+1. Сначала отработайте только бочку и бас на одном ритмическом рисунке.
+2. Зафиксируйте акценты и длительности нот, особенно паузы.
+3. Малый барабан держите стабильно, не перегружая рисунок.
+4. Репетируйте под метроном, затем сыграйте тот же фрагмент без него и запишите.
+Полезно отдельно проверить, совпадают ли атаки баса с бочкой и не затягиваются ли ноты баса.";
   }
   if (/аккорд|гармони|тональност|лад|интервал|теори|ноты/.test(q)) {
     return "Начни с основы: тональность задаёт набор звуков и ощущение музыкального центра, а аккорды строятся из ступеней гаммы. Для практики сыграй последовательность I–V–vi–IV в любой удобной мажорной тональности, затем перенеси её в другую тональность. Если напишешь тональность или названия аккордов, помогу разобрать их точнее.";
@@ -97,7 +108,11 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const [onlineMemberIds, setOnlineMemberIds] = useState<Set<string>>(() => new Set([userId]));
   const activeMemberId = userId;
   const [notes, setNotes] = useState<Note[]>(() => read('mt-notes', []));
-  const [memberTasks, setMemberTasks] = useState<MemberTask[]>(() => read('mt-member-tasks', []));\n  const [teamTasks, setTeamTasks] = useState<TeamTask[]>(() => read('mt-team-tasks', []));\n  const [teamTaskTitle, setTeamTaskTitle] = useState('');\n  const [teamTaskMemberId, setTeamTaskMemberId] = useState(userId);\n  const [teamTaskDueDate, setTeamTaskDueDate] = useState('');
+  const [memberTasks, setMemberTasks] = useState<MemberTask[]>(() => read('mt-member-tasks', []));
+  const [teamTasks, setTeamTasks] = useState<TeamTask[]>(() => read('mt-team-tasks', []));
+  const [teamTaskTitle, setTeamTaskTitle] = useState('');
+  const [teamTaskMemberId, setTeamTaskMemberId] = useState(userId);
+  const [teamTaskDueDate, setTeamTaskDueDate] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [vkInviteLink, setVkInviteLink] = useState('');
   const [inviteRole, setInviteRole] = useState('Участник');
@@ -255,7 +270,8 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   useEffect(() => { localStorage.setItem('mt-member-tasks', JSON.stringify(memberTasks)); }, [memberTasks]);
   useEffect(() => { localStorage.setItem('mt-ideas', JSON.stringify(ideas)); }, [ideas]);
   useEffect(() => { localStorage.setItem('mt-ai-chat', JSON.stringify(aiMessages)); }, [aiMessages]);
-  useEffect(() => { localStorage.setItem('mt-goals', JSON.stringify(goals)); }, [goals]);\n  useEffect(() => { localStorage.setItem('mt-team-tasks', JSON.stringify(teamTasks)); }, [teamTasks]);
+  useEffect(() => { localStorage.setItem('mt-goals', JSON.stringify(goals)); }, [goals]);
+  useEffect(() => { localStorage.setItem('mt-team-tasks', JSON.stringify(teamTasks)); }, [teamTasks]);
   useEffect(() => { localStorage.setItem('mt-rehearsals', JSON.stringify(rehearsals)); }, [rehearsals]); useEffect(()=>{localStorage.setItem('mt-songs',JSON.stringify(songs));},[songs]); useEffect(()=>{localStorage.setItem('mt-setlist',JSON.stringify(setlist));},[setlist]); useEffect(()=>{localStorage.setItem('mt-audio-items',JSON.stringify(audioItems));},[audioItems]);
   useEffect(() => () => {
     if (timerRef.current !== null) window.clearInterval(timerRef.current);
@@ -316,7 +332,12 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       } catch { notify('Не удалось открыть отправку. Скопируй ссылку и отправь её в VK.'); }
     }
   };
-  const addTeamTask = () => {\n    if (!teamTaskTitle.trim()) { notify('Напиши задачу для группы'); return; }\n    setTeamTasks(prev => [{ id: id(), title: teamTaskTitle.trim(), memberId: teamTaskMemberId, done: false, createdAt: new Date().toISOString(), ...(teamTaskDueDate ? { dueDate: teamTaskDueDate } : {}) }, ...prev]);\n    setTeamTaskTitle(''); setTeamTaskDueDate(''); notify('Общая задача добавлена');\n  };\n  const addMemberTask = () => {
+  const addTeamTask = () => {
+    if (!teamTaskTitle.trim()) { notify('Напиши задачу для группы'); return; }
+    setTeamTasks(prev => [{ id: id(), title: teamTaskTitle.trim(), memberId: teamTaskMemberId, done: false, createdAt: new Date().toISOString(), ...(teamTaskDueDate ? { dueDate: teamTaskDueDate } : {}) }, ...prev]);
+    setTeamTaskTitle(''); setTeamTaskDueDate(''); notify('Общая задача добавлена');
+  };
+  const addMemberTask = () => {
     if (!taskTitle.trim() || !activeMember) { notify('Напиши название задачи'); return; }
     setMemberTasks(prev => [{ id: id(), title: taskTitle.trim(), memberId: activeMember.id, done: false, createdAt: new Date().toISOString() }, ...prev]); setTaskTitle('');
   };
