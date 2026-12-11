@@ -322,6 +322,11 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   }, [bandId]);
   useEffect(() => {
     const applyGroupSnapshot = (snapshot: Record<string, unknown>) => {
+      const currentValues: Record<string, unknown> = {
+        'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals,
+        'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist,
+        'mt-audio-items': audioItems, 'mt-concerts': concerts, 'mt-team-tasks': teamTasks,
+      };
       const setters: Array<[string, (value: any) => void]> = [
         ['mt-group', value => setGroup(String(value || bandName))],
         ['mt-ideas', setIdeas], ['mt-goals', setGoals],
@@ -331,18 +336,37 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       ];
       for (const [key, setter] of setters) {
         if (!Object.prototype.hasOwnProperty.call(snapshot, key)) continue;
-        if (Date.now() - (lastGroupFieldEdit.current[key] || 0) < 1800) continue;
+        const age = Date.now() - (lastGroupFieldEdit.current[key] || 0);
+        if (age < 1800) {
+          window.setTimeout(async () => {
+            const { data } = await supabase.from('music_team_band_data').select('data').eq('band_id', bandId).maybeSingle();
+            if (data?.data) applyGroupSnapshot(data.data as Record<string, unknown>);
+          }, 1900 - age);
+          continue;
+        }
+        if (JSON.stringify(currentValues[key]) === JSON.stringify(snapshot[key])) continue;
         skipGroupCloudWrite.current.add(key);
         setter(snapshot[key]);
       }
     };
     const applyPersonalSnapshot = (snapshot: Record<string, unknown>) => {
+      const currentValues: Record<string, unknown> = {
+        'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages,
+      };
       const setters: Array<[string, (value: any) => void]> = [
         ['mt-notes', setNotes], ['mt-member-tasks', setMemberTasks], ['mt-ai-chat', setAiMessages],
       ];
       for (const [key, setter] of setters) {
         if (!Object.prototype.hasOwnProperty.call(snapshot, key)) continue;
-        if (Date.now() - (lastPersonalFieldEdit.current[key] || 0) < 1800) continue;
+        const age = Date.now() - (lastPersonalFieldEdit.current[key] || 0);
+        if (age < 1800) {
+          window.setTimeout(async () => {
+            const { data } = await supabase.from('music_team_user_data').select('data').eq('user_id', userId).maybeSingle();
+            if (data?.data) applyPersonalSnapshot(data.data as Record<string, unknown>);
+          }, 1900 - age);
+          continue;
+        }
+        if (JSON.stringify(currentValues[key]) === JSON.stringify(snapshot[key])) continue;
         skipPersonalCloudWrite.current.add(key);
         setter(snapshot[key]);
       }
@@ -360,7 +384,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
         applyPersonalSnapshot(remote.data as Record<string, unknown>);
       }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [userId, bandId, bandName, cloudClientId]);
+  }, [userId, bandId, bandName, cloudClientId, group, ideas, goals, rehearsals, songs, setlist, audioItems, concerts, teamTasks, notes, memberTasks, aiMessages]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('mt-active-member', JSON.stringify(activeMemberId)); }, [activeMemberId]);
   useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
