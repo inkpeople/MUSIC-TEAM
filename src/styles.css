@@ -1157,7 +1157,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   }
   .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(1),
   .mt-nav-groups .mt-nav-group:nth-child(1) .mt-nav-group-buttons button:nth-child(2),
-  .mt-nav-groups .mt-nav-group:nth-child(2) .mt-nav-group-buttons button:nth-child(1),
   .mt-nav-groups .mt-nav-group:nth-child(3) .mt-nav-group-buttons button:nth-child(1),
   .mt-nav-groups .mt-nav-group:nth-child(4) .mt-nav-group-buttons button:nth-child(6) {
     display:none!important;
