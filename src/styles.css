@@ -829,3 +829,41 @@ button, a, input, textarea, select { touch-action: manipulation; }
   inset-block-start: auto !important;
   align-self: stretch;
 }
+
+
+/* Platform compatibility: touch devices, TV remotes, keyboard focus and accessibility */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+button, a, input, textarea, select { touch-action: manipulation; }
+button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+  outline: 3px solid #c2a8ff;
+  outline-offset: 3px;
+}
+@media (hover: none), (pointer: coarse) {
+  .mt-nav-group-buttons button, .mt-feature-grid button, .mt-red-button, .mt-stop-button {
+    min-height: 48px;
+    transform: none !important;
+  }
+}
+@media (pointer: coarse) and (min-width: 651px) {
+  .mt-nav-groups { gap: 16px; }
+  .mt-nav-group-buttons button { min-height: 56px; padding: 14px; font-size: 14px; }
+}
+@media (min-width: 1200px) and (hover: none) {
+  /* Smart TVs: larger controls and clear focus for directional remotes */
+  .mt-main { width: min( calc(100vw - 8vw), 1700px); }
+  .mt-nav-group-buttons button, .mt-tabs button, .mt-item button {
+    min-height: 58px;
+    font-size: 15px;
+  }
+  .mt-nav-group-buttons button:focus, .mt-tabs button:focus, .mt-item button:focus {
+    outline: 3px solid #c2a8ff;
+    outline-offset: 3px;
+    background: #30254c;
+  }
+}
+@media (forced-colors: active) {
+  button, a, input, textarea, select { border: 1px solid ButtonText; }
+  button:focus, a:focus, input:focus, textarea:focus, select:focus {
+    outline: 2px solid Highlight;
+  }
+}
