@@ -1171,12 +1171,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
   .mt-event-switch button { min-width:112px; }
 }
 
-/* Navigation now lives entirely in the main navigation panel on every screen. */
-.mt-app{padding-bottom:0!important}
-.mt-nav-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;overflow:visible!important;padding-bottom:18px}
-.mt-nav-groups .mt-nav-group{min-width:0}
-.mt-bottom-nav{display:none!important}
-@media(max-width:650px){.mt-nav-groups{grid-template-columns:1fr;gap:10px}.mt-nav-groups .mt-nav-group-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.mt-nav-groups .mt-nav-group-buttons button{min-width:0;white-space:normal}}
+/* Android app layout is isolated from the web layout. */
+.mt-platform-android{padding-bottom:0!important}
+.mt-platform-android .mt-bottom-nav{display:none!important}
+.mt-platform-android .mt-nav-groups{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;overflow:visible!important;padding-bottom:18px}
+.mt-platform-android .mt-nav-groups .mt-nav-group{min-width:0}
+@media(max-width:650px){
+  .mt-platform-android .mt-nav-groups{grid-template-columns:1fr;gap:10px}
+  .mt-platform-android .mt-nav-groups .mt-nav-group-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .mt-platform-android .mt-nav-groups .mt-nav-group-buttons button{min-width:0;white-space:normal}
+}
 
 @media(max-width:650px){
   .mt-notifications-popover{
