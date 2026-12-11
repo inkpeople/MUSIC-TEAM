@@ -222,6 +222,14 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   const lastPersonalFieldEdit = useRef<Record<string, number>>({});
   const skipGroupCloudWrite = useRef(new Set<string>());
   const skipPersonalCloudWrite = useRef(new Set<string>());
+  const groupValuesRef = useRef<Record<string, unknown>>({});
+  groupValuesRef.current = {
+    'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals,
+    'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist,
+    'mt-audio-items': audioItems, 'mt-concerts': concerts, 'mt-team-tasks': teamTasks,
+  };
+  const personalValuesRef = useRef<Record<string, unknown>>({});
+  personalValuesRef.current = { 'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages };
 
   const persistBandField = (key: BandDataKey, value: unknown) => {
     if (skipGroupCloudWrite.current.delete(key)) return;
@@ -322,11 +330,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   }, [bandId]);
   useEffect(() => {
     const applyGroupSnapshot = (snapshot: Record<string, unknown>) => {
-      const currentValues: Record<string, unknown> = {
-        'mt-group': group, 'mt-ideas': ideas, 'mt-goals': goals,
-        'mt-rehearsals': rehearsals, 'mt-songs': songs, 'mt-setlist': setlist,
-        'mt-audio-items': audioItems, 'mt-concerts': concerts, 'mt-team-tasks': teamTasks,
-      };
+      const currentValues = groupValuesRef.current;
       const setters: Array<[string, (value: any) => void]> = [
         ['mt-group', value => setGroup(String(value || bandName))],
         ['mt-ideas', setIdeas], ['mt-goals', setGoals],
@@ -350,9 +354,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       }
     };
     const applyPersonalSnapshot = (snapshot: Record<string, unknown>) => {
-      const currentValues: Record<string, unknown> = {
-        'mt-notes': notes, 'mt-member-tasks': memberTasks, 'mt-ai-chat': aiMessages,
-      };
+      const currentValues = personalValuesRef.current;
       const setters: Array<[string, (value: any) => void]> = [
         ['mt-notes', setNotes], ['mt-member-tasks', setMemberTasks], ['mt-ai-chat', setAiMessages],
       ];
@@ -384,7 +386,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
         applyPersonalSnapshot(remote.data as Record<string, unknown>);
       }).subscribe();
     return () => { void supabase.removeChannel(channel); };
-  }, [userId, bandId, bandName, cloudClientId, group, ideas, goals, rehearsals, songs, setlist, audioItems, concerts, teamTasks, notes, memberTasks, aiMessages]);
+  }, [userId, bandId, bandName, cloudClientId]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('mt-active-member', JSON.stringify(activeMemberId)); }, [activeMemberId]);
   useEffect(() => { localStorage.setItem('mt-notes', JSON.stringify(notes)); }, [notes]);
