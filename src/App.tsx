@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import bridge from '@vkontakte/vk-bridge';
 import { createClient, type Session } from '@supabase/supabase-js';
 import LegalPage from './Legal';
 
@@ -422,7 +423,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
   return <div className="mt-app">
     <header className="mt-header">
       <div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>МУЗЫКА СОЗДАЁТСЯ ВМЕСТЕ</small></div></div>
-      <div className="mt-profile-menu-wrap"><button type="button" className="mt-group mt-profile-shortcut" aria-expanded={groupMenuOpen} aria-haspopup="true" onClick={() => setGroupMenuOpen(value => !value)}><span className="mt-avatar-small">{(activeMember?.name || 'М').slice(0,1).toUpperCase()}</span><span><b>{activeMember?.name || 'Профиль'}</b><small>{activeMember?.role || 'Участник'}</small></span><span className="mt-profile-chevron">{groupMenuOpen ? '⌃' : '⌄'}</span></button>{groupMenuOpen&&<div className="mt-group-dropdown" role="menu"><div className="mt-group-dropdown-title">МОИ ГРУППЫ</div>{availableTeams.map(item=><button type="button" role="menuitem" key={item.id} className={item.id===bandId?'active':''} disabled={item.id===bandId} onClick={()=>{setGroupMenuOpen(false);onSwitchBand(item.id);}}><span className="mt-group-option-name">{item.name}</span><small>{item.role}</small>{item.id===bandId&&<span className="mt-group-current">✓</span>}</button>)}{availableTeams.length===0&&<p>Группы не найдены</p>}<button type="button" className="mt-group-dropdown-profile" onClick={()=>{setGroupMenuOpen(false);setTab('Кабинет');}}>Открыть кабинет</button></div>}</div><button className="mt-signout" onClick={onSignOut}>Выйти</button>
+      <div className="mt-profile-menu-wrap"><button type="button" className="mt-group mt-profile-shortcut" aria-expanded={groupMenuOpen} aria-haspopup="true" onClick={() => setGroupMenuOpen(value => !value)}><span className="mt-avatar-small">{activeMember?.avatarUrl?<img src={activeMember.avatarUrl} alt=""/>:(activeMember?.name || 'М').slice(0,1).toUpperCase()}</span><span><b>{activeMember?.name || 'Профиль'}</b><small>{activeMember?.role || 'Участник'}</small></span><span className="mt-profile-chevron">{groupMenuOpen ? '⌃' : '⌄'}</span></button>{groupMenuOpen&&<div className="mt-group-dropdown" role="menu"><div className="mt-group-dropdown-title">МОИ ГРУППЫ</div>{availableTeams.map(item=><button type="button" role="menuitem" key={item.id} className={item.id===bandId?'active':''} disabled={item.id===bandId} onClick={()=>{setGroupMenuOpen(false);onSwitchBand(item.id);}}><span className="mt-group-option-name">{item.name}</span><small>{item.role}</small>{item.id===bandId&&<span className="mt-group-current">✓</span>}</button>)}{availableTeams.length===0&&<p>Группы не найдены</p>}<button type="button" className="mt-group-dropdown-profile" onClick={()=>{setGroupMenuOpen(false);setTab('Кабинет');}}>Открыть кабинет</button></div>}</div><button className="mt-signout" onClick={onSignOut}>Выйти</button>
     </header>
     <main className="mt-main">
       <div className="mt-hero"><div><div className="mt-kicker">ТВОЯ ГРУППА · ТВОЙ ЗВУК</div><h1>Создавайте музыку.<br/><em>Растите вместе.</em></h1><p>Репетиции, идеи, записи и развитие коллектива — в одном месте.</p></div><div className="mt-hero-art"><span>♫</span><i/><b/></div></div>
@@ -610,6 +611,12 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const loadTeam=async(preferredBandId?:string)=>{
     setLoading(true);setError('');
     try{
+      const vkUserInfo: any = await bridge.send('VKWebAppGetUserInfo').catch(() => null);
+      const vkPhoto = typeof vkUserInfo?.photo_200 === 'string' ? vkUserInfo.photo_200 : (typeof vkUserInfo?.photo_100 === 'string' ? vkUserInfo.photo_100 : '');
+      if (vkPhoto) {
+        const { error: vkPhotoError } = await supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id);
+        if (vkPhotoError) console.warn('MUSIC-TEAM VK avatar sync failed', vkPhotoError.message);
+      }
       const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name').eq('id',session.user.id).maybeSingle();
       if(profileError)throw profileError;
       if(profile?.display_name){setProfileName(profile.display_name);}
