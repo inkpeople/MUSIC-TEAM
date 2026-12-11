@@ -1017,3 +1017,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .mt-group-dropdown>p{margin:8px;color:#b7b6c9;font-size:11px}
 .mt-group-dropdown .mt-group-dropdown-profile{width:100%;margin-top:7px;padding:10px;border:0;border-top:1px solid #ffffff18;background:transparent;color:#2dd4bf;text-align:left;font-size:11px}
 @media(max-width:650px){.mt-profile-menu-wrap{position:relative}.mt-group-dropdown{right:0;top:calc(100% + 8px)}}
+
+
+/* Cabinet profile photo: fixed square geometry prevents oval stretching */
+.mt-cabinet-hero > .mt-cabinet-avatar{display:block!important;box-sizing:border-box!important;width:68px!important;height:68px!important;min-width:68px!important;min-height:68px!important;max-width:68px!important;max-height:68px!important;flex:0 0 68px!important;aspect-ratio:1/1!important;overflow:hidden!important;border-radius:50%!important;object-fit:cover!important;background:#492326;color:#fff;font-size:28px;font-weight:700;line-height:68px;text-align:center}
+.mt-cabinet-hero > .mt-cabinet-avatar img{display:block!important;box-sizing:border-box!important;width:100%!important;height:100%!important;min-width:100%!important;max-width:100%!important;aspect-ratio:1/1!important;object-fit:cover!important;border-radius:50%!important}
