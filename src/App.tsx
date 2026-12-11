@@ -479,7 +479,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
     try{
       const normalizedEmail=email.trim().toLowerCase();
       if(!normalizedEmail||!password)throw new Error('Укажи email и пароль.');
-      if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(normalizedEmail))throw new Error('Проверь адрес электронной почты.');
+      if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))throw new Error('Проверь адрес электронной почты.');
       if(password.length<8)throw new Error('Пароль должен содержать не менее 8 символов.');
       if(mode==='signup'){
         const {data,error}=await supabase.auth.signUp({
