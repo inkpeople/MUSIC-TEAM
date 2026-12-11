@@ -46,7 +46,6 @@ type AIChatMessage = { id: string; role: 'user' | 'assistant'; content: string; 
 type TeamMessage = { id: string; band_id: string; sender_id: string; body: string; created_at: string };
 type Rehearsal = { id: string; title: string; date: string; place: string }; type Song = {id:string;title:string;artist:string;key:string;bpm:number;structure:string;lyrics:string;progress:number;notes:string}; type AudioItem={id:string;name:string;kind:string;createdAt:string;size:number;storagePath?:string};
 
-const tabs: Tab[] = ['Главная','Музыка','Библиотека','Сет-лист','Репетиции','Концерты','Чат','Инструменты','Дневник','Банк идей','Аудиобанк','Задачи','Цели','Статистика','Участники','Кабинет','ИИ МУЗЫКАНТ'];
 function offlineMusicReply(question: string): string {
   const q = question.toLowerCase();
   if (/^(привет|здравствуй|добрый день|доброе утро|добрый вечер|хай|hello|hi)\b/.test(q)) {
