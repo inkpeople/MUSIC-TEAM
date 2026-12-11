@@ -746,9 +746,7 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       </section>}
 
       <footer className="mt-footer"><div className="mt-footer-brand">MUSIC-TEAM</div><div className="mt-footer-sync">{syncStatus} <button className="mt-link" onClick={()=>setGroupMenuOpen(true)}>Сменить группу</button></div><div className="mt-footer-contact">За разработкой приложений обращайтесь к <a href="https://vk.ru/america_kalifornia" target="_blank" rel="noopener noreferrer">Роману</a></div></footer>
-    </main>
-    {toast&&<div className="mt-toast">{toast}</div>}
-    <nav className="mt-bottom-nav">{(['Главная','Музыка','Инструменты','Кабинет','ИИ МУЗЫКАНТ'] as Tab[]).map(item=><button key={item} className={tab===item?'active':''} onClick={()=>setTab(item)}><MusicIcon name={tabIcons[item]} size={21}/><small>{item}</small></button>)}</nav>
+    </main>{toast&&<div className="mt-toast">{toast}</div>}
   </div>;
 }
 function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) => void }) {
