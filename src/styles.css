@@ -1119,6 +1119,14 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .mt-notification-title i { width:7px;height:7px;flex:0 0 7px;margin-top:4px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 8px #2dd4bf88; }
 .mt-notification-body { display:block;margin-top:4px;color:#c2bfd1;font-size:11px;line-height:1.5; }
 .mt-notification-date { display:block;margin-top:5px;color:#8f8ba3;font-size:9px; }
+.mt-group-activity { margin-top:16px; }
+.mt-activity-row { display:flex;align-items:flex-start;gap:11px;padding:12px 2px;border-top:1px solid #ffffff16; }
+.mt-activity-dot { width:8px;height:8px;flex:0 0 8px;margin-top:5px;border-radius:50%;background:#2dd4bf;box-shadow:0 0 9px #2dd4bf66; }
+.mt-activity-row > div { min-width:0; }
+.mt-activity-row b { color:#f4f1ff;font-size:12px; }
+.mt-activity-row p { margin:4px 0 3px;color:#c2bfd1;font-size:11px;line-height:1.45; }
+.mt-activity-row small { color:#8f8ba3;font-size:9px; }
+
 @media(max-width:650px) {
   .mt-header { display:flex!important;flex-wrap:nowrap;gap:7px;padding-left:8px;padding-right:8px; }
   .mt-header > .mt-brand { flex:1 1 0;min-width:0; }
