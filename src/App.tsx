@@ -374,6 +374,20 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
       }
     };
 
+    // iOS WebViews can suspend WebSocket connections while the app is in the
+    // background. Keep Realtime for instant updates, with a cloud refresh fallback.
+    const refreshCloudSnapshot = async () => {
+      if (!alive || document.visibilityState === 'hidden') return;
+      const [{ data: bandRow, error: bandError }, { data: userRow, error: userError }] = await Promise.all([
+        supabase.from('music_team_band_data').select('data,updated_by_client').eq('band_id', bandId).maybeSingle(),
+        supabase.from('music_team_user_data').select('data,updated_by_client').eq('user_id', userId).maybeSingle(),
+      ]);
+      if (!alive) return;
+      if (bandError) console.warn('MUSIC-TEAM cloud refresh (band) failed', bandError.message);
+      else if (bandRow?.data && bandRow.updated_by_client !== cloudClientId) applyGroupSnapshot(bandRow.data as Record<string, unknown>);
+      if (userError) console.warn('MUSIC-TEAM cloud refresh (personal) failed', userError.message);
+      else if (userRow?.data && userRow.updated_by_client !== cloudClientId) applyPersonalSnapshot(userRow.data as Record<string, unknown>);
+    };
     const channel = supabase.channel('music-team-sync-' + bandId + '-' + cloudClientId)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'music_team_band_data', filter: 'band_id=eq.' + bandId }, payload => {
         const remote = payload.new as Record<string, unknown>;
@@ -384,8 +398,28 @@ function MainApp({ userId, bandId, bandName, initialMembers, isAdmin, availableT
         const remote = payload.new as Record<string, unknown>;
         if (remote.user_id !== userId || !remote.data || remote.updated_by_client === cloudClientId) return;
         applyPersonalSnapshot(remote.data as Record<string, unknown>);
-      }).subscribe();
-    return () => { void supabase.removeChannel(channel); };
+      })
+      .subscribe(status => {
+        if (status === 'SUBSCRIBED') {
+          setSyncStatus('Облако синхронизировано');
+          void refreshCloudSnapshot();
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setSyncStatus('Переподключение к облаку…');
+        }
+      });
+    const refreshTimer = window.setInterval(() => { void refreshCloudSnapshot(); }, 8000);
+    const onVisibilityChange = () => { if (document.visibilityState === 'visible') void refreshCloudSnapshot(); };
+    window.addEventListener('focus', onVisibilityChange);
+    window.addEventListener('online', onVisibilityChange);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      alive = false;
+      window.clearInterval(refreshTimer);
+      window.removeEventListener('focus', onVisibilityChange);
+      window.removeEventListener('online', onVisibilityChange);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      void supabase.removeChannel(channel);
+    };
   }, [userId, bandId, bandName, cloudClientId]);
   useEffect(() => { localStorage.setItem('mt-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('mt-active-member', JSON.stringify(activeMemberId)); }, [activeMemberId]);
