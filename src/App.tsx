@@ -879,6 +879,7 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   const [message,setMessage]=useState('');
   const [mode,setMode]=useState<'login'|'signup'>('login');
   const [confirmationPending,setConfirmationPending]=useState(false);
+  const [legalAccepted,setLegalAccepted]=useState(false);
   const redirectTo=window.location.origin+window.location.pathname.replace(/\/?$/,'/');
   const submit=async()=>{
     setBusy(true);setMessage('');setConfirmationPending(false);
@@ -888,10 +889,12 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
       if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail))throw new Error('Проверь адрес электронной почты.');
       if(password.length<8)throw new Error('Пароль должен содержать не менее 8 символов.');
       if(mode==='signup'){
+        if(!legalAccepted)throw new Error('Для регистрации необходимо ознакомиться с документами и дать согласие.');
+        const acceptedAt=new Date().toISOString();
         const {data,error}=await supabase.auth.signUp({
           email:normalizedEmail,
           password,
-          options:{emailRedirectTo:redirectTo}
+          options:{emailRedirectTo:redirectTo,data:{legal_consent:{accepted:true,accepted_at:acceptedAt,terms_version:'2026-12-25',privacy_version:'2026-12-25',source:'music-team-signup'}}}}
         });
         if(error)throw error;
         if(data.user && Array.isArray(data.user.identities) && data.user.identities.length===0){
@@ -927,7 +930,8 @@ function AuthScreen({ onAuthenticated }: { onAuthenticated: (session: Session) =
   };
   return <div className="mt-auth-screen"><div className="mt-auth-card"><div className="mt-brand"><div className="mt-logo">M<span>•</span></div><div><b>MUSIC-TEAM</b><small>ЛИЧНЫЙ АККАУНТ · ОБЩАЯ ГРУППА</small></div></div><h1>{mode==='login'?'Вход в аккаунт':'Регистрация'}</h1><p>{mode==='login'?'Войди по email и паролю. Если тебя пригласили в группу, открой ссылку-приглашение после входа.':'Создай аккаунт. Мы отправим письмо — подтверди адрес, чтобы активировать доступ к MUSIC-TEAM.'}</p>
   <label>EMAIL</label><input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="name@example.com"/><label>ПАРОЛЬ</label><input type="password" autoComplete={mode==='login'?'current-password':'new-password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder={mode==='login'?'Твой пароль':'Не менее 8 символов'} onKeyDown={e=>{if(e.key==='Enter')void submit();}}/>
-  <button className="mt-red-button" disabled={busy} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Создать аккаунт'}</button>{message&&<div className="mt-auth-message">{message}</div>}
+  {mode==='signup'&&<label className="mt-consent-row" style={{display:'flex',alignItems:'flex-start',gap:10,textTransform:'none',fontSize:13,lineHeight:1.45,margin:'12px 0'}}><input type="checkbox" checked={legalAccepted} onChange={e=>setLegalAccepted(e.target.checked)} style={{width:18,height:18,marginTop:1,flexShrink:0}}/><span>Я ознакомился(лась) с <a href="/privacy" target="_blank" rel="noopener noreferrer">Политикой конфиденциальности</a> и <a href="/terms" target="_blank" rel="noopener noreferrer">Пользовательским соглашением</a> и даю согласие на обработку данных в соответствии с Политикой.</span></label>}
+  <button className="mt-red-button" disabled={busy||(mode==='signup'&&!legalAccepted)} onClick={()=>void submit()}>{busy?'Подождите…':mode==='login'?'Войти':'Создать аккаунт'}</button>{message&&<div className="mt-auth-message">{message}</div>}
   {confirmationPending&&<button className="mt-link" disabled={busy} onClick={()=>void resendConfirmation()}>Отправить письмо подтверждения повторно</button>}
   {mode==='login'&&<button className="mt-link" disabled={busy} onClick={async()=>{if(!email.trim()){setMessage('Сначала введи email для восстановления пароля.');return;}setBusy(true);const {error}=await supabase.auth.resetPasswordForEmail(email.trim(),{redirectTo});setBusy(false);setMessage(error?'Не удалось отправить ссылку: '+error.message:'Если аккаунт существует, ссылка для восстановления будет отправлена на email.');}}>Забыли пароль?</button>}
   <button className="mt-link" disabled={busy} onClick={()=>{setMode(mode==='login'?'signup':'login');setMessage('');setConfirmationPending(false);}}>{mode==='login'?'Нет аккаунта? Зарегистрироваться':'Уже есть аккаунт? Войти'}</button></div></div>;
