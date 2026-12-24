@@ -5,6 +5,16 @@ import LegalPage from './Legal';
 import { getCloudClientId, saveBandField, savePersonalField, type BandDataKey, type PersonalDataKey } from './lib/cloudSync';
 
 const supabase = createClient(import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY);
+
+function withTimeout<T>(promise: PromiseLike<T>, label: string, timeoutMs = 12000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = window.setTimeout(() => reject(new Error(label + ': превышено время ожидания. Проверь подключение и повтори попытку.')), timeoutMs);
+    Promise.resolve(promise).then(
+      value => { window.clearTimeout(timer); resolve(value); },
+      error => { window.clearTimeout(timer); reject(error); },
+    );
+  });
+}
 const CLOUD_KEYS = ['mt-group','mt-ideas','mt-goals','mt-rehearsals','mt-songs','mt-setlist','mt-audio-items','mt-concerts','mt-team-tasks'];
 const PERSONAL_KEYS = ['mt-notes','mt-member-tasks','mt-ai-chat'];
 function applyCloudData(data: Record<string, unknown>, keys: string[] = CLOUD_KEYS) { for (const key of keys) if (Object.prototype.hasOwnProperty.call(data, key)) localStorage.setItem(key, JSON.stringify(data[key])); }
@@ -936,9 +946,9 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
   const loadTeam=async(preferredBandId?:string)=>{
     setLoading(true);setError('');
     try{
-      const {data:profile,error:profileError}=await supabase.from('profiles').select('display_name,avatar_url').eq('id',session.user.id).maybeSingle();
+      const {data:profile,error:profileError}=await withTimeout(supabase.from('profiles').select('display_name,avatar_url').eq('id',session.user.id).maybeSingle(), 'Загрузка профиля');
       if(profileError)throw profileError;
-      const vkUserInfo: any = await bridge.send('VKWebAppGetUserInfo').catch(() => null);
+      const vkUserInfo: any = await withTimeout(bridge.send('VKWebAppGetUserInfo').catch(() => null), 'Получение профиля VK').catch(() => null);
       const metadataPhoto = session.user.user_metadata?.avatar_url || session.user.user_metadata?.picture || '';
       const vkPhoto = typeof vkUserInfo?.photo_200 === 'string' ? vkUserInfo.photo_200 : (typeof vkUserInfo?.photo_100 === 'string' ? vkUserInfo.photo_100 : '');
       // Refresh VK profile photos on every entry: external VK image URLs may expire.
@@ -948,26 +958,26 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
         // Copy VK's current photo into our own Storage bucket so an expiring VK CDN URL
         // cannot make the avatar disappear after the next reload.
         try {
-          const photoResponse = await fetch(vkPhoto, { cache: 'no-store' });
+          const photoController = new AbortController();\n          const photoTimer = window.setTimeout(() => photoController.abort(), 8000);\n          let photoResponse: Response;\n          try { photoResponse = await fetch(vkPhoto, { cache: 'no-store', signal: photoController.signal }); } finally { window.clearTimeout(photoTimer); }
           if (!photoResponse.ok) throw new Error('VK photo request failed: ' + photoResponse.status);
           const photoBlob = await photoResponse.blob();
           const photoType = photoBlob.type.startsWith('image/') ? photoBlob.type : 'image/jpeg';
           const photoExt = photoType.includes('png') ? 'png' : photoType.includes('webp') ? 'webp' : 'jpg';
           const photoPath = session.user.id + '/vk-profile.' + photoExt;
-          const { error: photoUploadError } = await supabase.storage.from('music-team-avatars').upload(photoPath, photoBlob, { contentType: photoType, upsert: true, cacheControl: '0' });
+          const { error: photoUploadError } = await withTimeout(supabase.storage.from('music-team-avatars').upload(photoPath, photoBlob, { contentType: photoType, upsert: true, cacheControl: '0' }), 'Сохранение аватара', 10000);
           if (photoUploadError) throw photoUploadError;
-          const { error: photoProfileError } = await supabase.from('profiles').update({ avatar_url: photoPath }).eq('id', session.user.id);
+          const { error: photoProfileError } = await withTimeout(supabase.from('profiles').update({ avatar_url: photoPath }).eq('id', session.user.id), 'Обновление аватара');
           if (photoProfileError) throw photoProfileError;
           refreshedAvatarUrl = photoPath;
         } catch (photoSyncError) {
           console.warn('MUSIC-TEAM VK avatar copy failed; using current VK URL', photoSyncError);
-          const { error: vkPhotoError } = await supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id);
+          const { error: vkPhotoError } = await withTimeout(supabase.from('profiles').update({ avatar_url: vkPhoto }).eq('id', session.user.id), 'Обновление аватара');
           if (vkPhotoError) console.warn('MUSIC-TEAM VK avatar sync failed', vkPhotoError.message);
           else refreshedAvatarUrl = vkPhoto;
         }
       }
       if(profile?.display_name){setProfileName(profile.display_name);}
-      const {data:links,error:linkError}=await supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id);
+      const {data:links,error:linkError}=await withTimeout(supabase.from('band_members').select('band_id,role,display_role,instrument,created_at,bands(id,name,owner_id)').eq('user_id',session.user.id), 'Загрузка списка групп');
       if(linkError)throw linkError;
       if(!links?.length){setAvailableTeams([]);setTeam(null);setLoading(false);return;}
       const normalized=(links as any[]).map(link=>{const band=Array.isArray(link.bands)?link.bands[0]:link.bands;return band?{link,band}:null;}).filter(Boolean) as Array<{link:any;band:any}>;
@@ -979,14 +989,14 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       setSelectedBandId(band.id);
       if(!band)throw new Error('Не удалось загрузить группу.');
       const [{data:rows,error:membersError},{data:cloud,error:cloudError}]=await Promise.all([
-        supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio,instrument)').eq('band_id',band.id),
-        supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle()
+        withTimeout(supabase.from('band_members').select('user_id,role,display_role,instrument,created_at,profiles(display_name,phone,avatar_url,bio,instrument)').eq('band_id',band.id), 'Загрузка участников'),
+        withTimeout(supabase.from('music_team_band_data').select('data').eq('band_id',band.id).maybeSingle(), 'Загрузка данных группы')
       ]);
       if(membersError)throw membersError;if(cloudError)throw cloudError;
       const mapped=await Promise.all((rows||[]).map(async(row:any)=>{const p=Array.isArray(row.profiles)?row.profiles[0]:row.profiles;let avatarUrl=(row.user_id===session.user.id?refreshedAvatarUrl:p?.avatar_url)||undefined;if(avatarUrl&&!/^https?:\/\//i.test(avatarUrl)){avatarUrl=supabase.storage.from('music-team-avatars').getPublicUrl(avatarUrl).data.publicUrl+'?v='+Date.now();}return {id:row.user_id,name:p?.display_name||'Музыкант',role:row.display_role||row.role,instrument:p?.instrument||row.instrument||'',bio:p?.bio||'',joinedAt:row.created_at,phone:p?.phone||undefined,avatarUrl};}));
       clearLocalData([...CLOUD_KEYS, ...PERSONAL_KEYS]);
       if(cloud?.data)applyCloudData(cloud.data as Record<string,unknown>, CLOUD_KEYS);
-      const {data:personal,error:personalError}=await supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle();
+      const {data:personal,error:personalError}=await withTimeout(supabase.from('music_team_user_data').select('data').eq('user_id',session.user.id).maybeSingle(), 'Загрузка личных данных');
       if(personalError)throw personalError;
       if(personal?.data)applyCloudData(personal.data as Record<string,unknown>, PERSONAL_KEYS);
       
@@ -1001,7 +1011,7 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       let inviteError='';
       if(inviteToken){
         setBusy(true);
-        const {error}=await supabase.rpc('music_team_accept_invitation',{p_token:inviteToken});
+        let error: { message: string } | null = null;\n        try { const result = await withTimeout(supabase.rpc('music_team_accept_invitation',{p_token:inviteToken}), 'Принятие приглашения'); error = result.error; } catch (e) { error = { message: e instanceof Error ? e.message : 'Не удалось принять приглашение.' }; }
         if(!alive)return;
         if(error)inviteError=error.message;
         else{window.history.replaceState({},'',window.location.pathname);setInviteNotice('Ты вступил в группу.');}
@@ -1075,7 +1085,7 @@ export default function App() {
   const [passwordRecovery,setPasswordRecovery]=useState(false);
   useEffect(()=>{
     let alive=true;
-    supabase.auth.getSession().then(({data,error})=>{if(!alive)return;if(error)setAuthError(error.message);setSession(data.session);setAuthReady(true);});
+    withTimeout(supabase.auth.getSession(), 'Проверка сессии', 10000).then(({data,error})=>{if(!alive)return;if(error)setAuthError(error.message);setSession(data.session);setAuthReady(true);}).catch((e)=>{if(!alive)return;setAuthError(e instanceof Error?e.message:'Не удалось проверить сессию.');setAuthReady(true);});
     const {data:listener}=supabase.auth.onAuthStateChange((event,next)=>{setSession(next);if(event==='PASSWORD_RECOVERY')setPasswordRecovery(true);});
     return()=>{alive=false;listener.subscription.unsubscribe();};
   },[]);
