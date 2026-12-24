@@ -1011,7 +1011,8 @@ function TeamGate({session,onSignOut}:{session:Session;onSignOut:()=>void}){
       let inviteError='';
       if(inviteToken){
         setBusy(true);
-        let error: { message: string } | null = null;\n        try { const result = await withTimeout(supabase.rpc('music_team_accept_invitation',{p_token:inviteToken}), 'Принятие приглашения'); error = result.error; } catch (e) { error = { message: e instanceof Error ? e.message : 'Не удалось принять приглашение.' }; }
+        let error: { message: string } | null = null;
+        try { const result = await withTimeout(supabase.rpc('music_team_accept_invitation',{p_token:inviteToken}), 'Принятие приглашения'); error = result.error; } catch (e) { error = { message: e instanceof Error ? e.message : 'Не удалось принять приглашение.' }; }
         if(!alive)return;
         if(error)inviteError=error.message;
         else{window.history.replaceState({},'',window.location.pathname);setInviteNotice('Ты вступил в группу.');}
